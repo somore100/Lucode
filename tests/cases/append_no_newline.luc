@@ -1,0 +1,6 @@
+path = "/tmp/lucode_append_no_newline_test.txt"
+write "first" to path
+append "second" to path
+rows = lines read path
+print count of rows
+print item 2 of rows

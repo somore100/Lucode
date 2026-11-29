@@ -133,9 +133,9 @@ public sealed class Interpreter
                 try
                 {
                     if (write.Append)
-                        File.AppendAllText(writeTo, Format(Evaluate(write.Value)) + "\n");
+                        AppendLine(writeTo, Format(Evaluate(write.Value)));
                     else
-                        File.WriteAllText(writeTo, Format(Evaluate(write.Value)));
+                        WriteSafely(writeTo, Format(Evaluate(write.Value)));
                 }
                 catch (DirectoryNotFoundException)
                 {
@@ -258,13 +258,66 @@ public sealed class Interpreter
                 var watcher = new Watcher { When = whenStmt };
                 _watchers.Add(watcher);
                 // Before it was declared it counted as false, so a condition that's already true fires now.
-                Check(watcher);
+                try
+                {
+                    watcher.WasTrue = Test(watcher);
+                }
+                catch (LucodeError)
+                {
+                    _watchers.Remove(watcher); // a 'when' whose condition is broken must not stay and break every later assignment
+                    throw;
+                }
+                if (watcher.WasTrue)
+                    Fire(watcher);
                 break;
 
             default:
                 throw new InvalidOperationException($"Unknown statement {statement.GetType().Name}");
         }
     }
+
+    /// <summary>Writes to a new file next to the target and then swaps it in, so a failed or interrupted write never destroys the old file.</summary>
+    private static void WriteSafely(string path, string text)
+    {
+        string full = Path.GetFullPath(path);
+        string temp = full + "." + Guid.NewGuid().ToString("N")[..8] + ".tmp";
+        bool created = false;
+        try
+        {
+            File.WriteAllText(temp, text);
+            created = true;
+            File.Move(temp, full, overwrite: true);
+        }
+        catch (UnauthorizedAccessException) when (!created)
+        {
+            // No room to make a temporary file here (a device such as /dev/null, say): write directly.
+            File.WriteAllText(path, text);
+        }
+        catch
+        {
+            try { if (File.Exists(temp)) File.Delete(temp); } catch (IOException) { }
+            throw;
+        }
+    }
+
+    /// <summary>Adds a line to the end of a file; if the file's last line was left without a line break, one is added first.</summary>
+    private static void AppendLine(string path, string text)
+    {
+        bool needsBreak = false;
+        if (File.Exists(path))
+        {
+            using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+            if (file.Length > 0)
+            {
+                file.Seek(-1, SeekOrigin.End);
+                needsBreak = file.ReadByte() != '\n';
+            }
+        }
+        File.AppendAllText(path, (needsBreak ? "\n" : "") + text + "\n");
+    }
+
+    /// <summary>The names and input counts of the commands defined so far (the prompt rebuilds its parser's table from this).</summary>
+    public Dictionary<string, int> CommandArities() => _commands.ToDictionary(c => c.Key, c => c.Value.Inputs.Count);
 
     /// <summary>Sets a variable. Inside a command it stays local; at the top level 'when' blocks are checked.</summary>
     private void Assign(string name, object value, int line)
@@ -516,7 +569,16 @@ public sealed class Interpreter
         var rising = new List<Watcher>();
         foreach (var watcher in _watchers)
         {
-            bool isTrue = Test(watcher);
+            bool isTrue;
+            try
+            {
+                isTrue = Test(watcher);
+            }
+            catch (LucodeError)
+            {
+                _watchers.Remove(watcher);
+                throw;
+            }
             if (isTrue && !watcher.WasTrue)
                 rising.Add(watcher);
             watcher.WasTrue = isTrue; // updated before running, so a block doesn't re-fire itself

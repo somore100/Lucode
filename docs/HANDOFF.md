@@ -209,3 +209,6 @@ The release workflow has a `checksums` job that publishes SHA256SUMS after all p
 ## 0.23.1 audit leftovers
 Done: `build` no longer overwrites a file it did not build (only an earlier lucode build, or when -o is given); install hint after .deb/.rpm builds is right for full paths.
 Left on purpose: `add` in a loop is O(n^2) because lists are shared by reference and a safe in-place add needs copy-on-write (design first); pinned appimagetool (need to confirm the tagged release's file names); draft-then-publish releases (gh cannot always find draft releases by tag, risky for the working pipeline); rule memoisation.
+
+## 0.23.2 (from the Opus stress report)
+Fixed: REPL command table rebuilt from the interpreter after a failure (F-03 regression), a broken `when` is dropped (F-04), a failed `use` can be retried (F-05), `write` is atomic via temp file + rename (F-01), `append` adds a missing line break first (F-07). Next batch: stack probes (F-02), language-server message loop (F-08), run.sh exit codes and regression tests.

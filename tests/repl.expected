@@ -1,3 +1,7 @@
 4
 Line 1: 'total' has no value yet.
 two
+Line 3: 'missing_name' has no value yet.
+12
+Line 1: 'when' needs a true/false condition, but got a number (3).
+1

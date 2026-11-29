@@ -125,10 +125,18 @@ public sealed class ModuleLoader
         if (!_loaded.Add(key))
             return new IncludeStmt(path, key, new List<Stmt>(), line);
 
-        string source = _read(key) ?? throw new LucodeError(line, $"Can't find the module \"{path}\".");
-        Files.Add((key, source));
-        int lineBase = SourceMap.Register(key);
-        var body = new Parser(new Lexer(source, lineBase).Tokenize(), commands, this, key).Parse();
-        return new IncludeStmt(path, key, body, line);
+        try
+        {
+            string source = _read(key) ?? throw new LucodeError(line, $"Can't find the module \"{path}\".");
+            int lineBase = SourceMap.Register(key);
+            var body = new Parser(new Lexer(source, lineBase).Tokenize(), commands, this, key).Parse();
+            Files.Add((key, source));
+            return new IncludeStmt(path, key, body, line);
+        }
+        catch
+        {
+            _loaded.Remove(key); // a module that did not load can be tried again
+            throw;
+        }
     }
 }

@@ -50,7 +50,7 @@ while running
     print "1) add   2) report   3) quit"
     choice = ask "Choose:"
     if choice = "1"
-        category = lower trim (ask "Category:")
+        category = replace "," with " " in lower trim (ask "Category:")
         amount = number ask "Amount:"
         add (record category: category, amount: amount) to entries
         append category + "," + amount to file

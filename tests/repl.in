@@ -7,4 +7,15 @@ print total
 if x = 2
     print "two"
 
+to triple n
+    give n * 3
+print missing_name
+
+print triple 4
+n = 3
+when n
+    print "bad"
+
+y = 1
+print y
 exit

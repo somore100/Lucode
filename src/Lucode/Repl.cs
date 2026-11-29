@@ -41,12 +41,11 @@ public static class Repl
                 }
             }
 
-            var commandsBefore = new Dictionary<string, int>(commands);
             void Forget()
             {
-                // A line that failed (even while running) must not leave its new commands behind.
+                // After a failure the parser must know exactly the commands the interpreter has: no more, no fewer.
                 commands.Clear();
-                foreach (var (known, inputs) in commandsBefore) commands[known] = inputs;
+                foreach (var (known, inputs) in interpreter.CommandArities()) commands[known] = inputs;
             }
 
             try

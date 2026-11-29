@@ -1,0 +1,4 @@
+path = "/tmp/lucode_exists_file_test.txt"
+write "hi" to path
+print exists path
+print exists "/tmp/lucode_no_such_file_for_sure.txt"
