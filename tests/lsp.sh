@@ -41,5 +41,47 @@ check "completion has keywords"   '"label":"print"'
 check "completion has variables"  '"label":"x"'
 [ "$(grep -o "Unknown command 'prnt'" <<<"$out" | wc -l)" -eq 2 ] || { echo "FAIL: expected two typo errors"; fail=1; }
 
+# Messages the server cannot understand must not take it down (it still answers the shutdown afterwards).
+out=$({
+    frame '{ this is not json'
+    frame '[1,2,3]'
+    frame '{"jsonrpc":"2.0","id":7,"method":5}'
+    frame '{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":42,"text":{}}}}'
+    frame '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}'
+    frame '{"jsonrpc":"2.0","id":2,"method":"shutdown"}'
+    frame '{"jsonrpc":"2.0","method":"exit"}'
+} | dotnet build/lucode.dll --lsp)
+code=$?
+check "survives bad messages"     '"textDocumentSync":1'
+[ "$code" -eq 0 ] || { echo "FAIL: bad messages: exit code $code, expected 0"; fail=1; }
+
+# A module outside the document's folder is not read; one inside is.
+dir=$(mktemp -d); trap 'rm -rf "$dir"' EXIT
+mkdir "$dir/sub"; printf 'x = 1\n' > "$dir/outside.luc"; printf 'y = 1\n' > "$dir/sub/inside.luc"
+out=$({
+    frame '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}'
+    frame '{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"file://'"$dir"'/sub/a.luc","text":"use \"../outside.luc\"\n"}}}'
+    frame '{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"file://'"$dir"'/sub/b.luc","text":"use \"inside.luc\"\n"}}}'
+    frame '{"jsonrpc":"2.0","id":2,"method":"shutdown"}'
+    frame '{"jsonrpc":"2.0","method":"exit"}'
+} | dotnet build/lucode.dll --lsp)
+[ "$(grep -o "Can't find the module" <<<"$out" | wc -l)" -eq 1 ] || { echo "FAIL: expected exactly one missing-module error (outside blocked, inside read)"; fail=1; }
+
+# A hugely nested program is an error, not a crash (editor and runner).
+deep=$(yes not | head -300000 | tr '\n' ' ')
+out=$({
+    frame '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}'
+    frame '{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"file:///deep.luc","text":"print '"$deep"'true\n"}}}'
+    frame '{"jsonrpc":"2.0","id":2,"method":"shutdown"}'
+    frame '{"jsonrpc":"2.0","method":"exit"}'
+} | dotnet build/lucode.dll --lsp)
+code=$?
+check "deep program is reported"  'nested or chained too deeply'
+[ "$code" -eq 0 ] || { echo "FAIL: deep document: exit code $code, expected 0"; fail=1; }
+printf 'print %strue\n' "$deep" > "$dir/deep.luc"
+actual=$(dotnet build/lucode.dll "$dir/deep.luc" 2>&1); code=$?
+[ "$actual" == "deep.luc: This is nested or chained too deeply to read or run." ] && [ "$code" -eq 1 ] \
+    || { echo "FAIL: deep program run: exit $code, printed: ${actual:0:200}"; fail=1; }
+
 [ "$fail" -eq 0 ] && echo "language server: passed"
 exit $fail

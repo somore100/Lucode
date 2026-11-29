@@ -1,0 +1,5 @@
+to noisy
+    print "ran"
+    give 5
+rule five = noisy
+why five

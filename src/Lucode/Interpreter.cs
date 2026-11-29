@@ -84,6 +84,7 @@ public sealed class Interpreter
 
     private void Execute(Stmt statement)
     {
+        System.Runtime.CompilerServices.RuntimeHelpers.EnsureSufficientExecutionStack();
         switch (statement)
         {
             case AssignStmt assign:
@@ -644,7 +645,13 @@ public sealed class Interpreter
 
     // ----- Expressions -----
 
-    private object Evaluate(Expr expr) => expr switch
+    private object Evaluate(Expr expr)
+    {
+        System.Runtime.CompilerServices.RuntimeHelpers.EnsureSufficientExecutionStack();
+        return EvaluateCore(expr);
+    }
+
+    private object EvaluateCore(Expr expr) => expr switch
     {
         LiteralExpr literal => literal.Value,
         VariableExpr variable => LookUp(variable),
@@ -1088,7 +1095,13 @@ public sealed class Interpreter
 
     private static string Describe(object value) => value is string s ? $"\"{s}\"" : $"({Format(value)})";
 
-    public static string Format(object value) => value switch
+    public static string Format(object value)
+    {
+        System.Runtime.CompilerServices.RuntimeHelpers.EnsureSufficientExecutionStack();
+        return FormatValue(value);
+    }
+
+    private static string FormatValue(object value) => value switch
     {
         double d when double.IsPositiveInfinity(d) => "infinity",
         double d when double.IsNegativeInfinity(d) => "-infinity",

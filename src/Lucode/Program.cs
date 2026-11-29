@@ -1,6 +1,6 @@
 using Lucode;
 
-const string Version = "0.23.2";
+const string Version = "0.23.3";
 
 // A program built with 'lucode build' carries its own text: run that and ignore the command line.
 if (Bundle.ReadEmbedded() is { } embedded)
@@ -107,6 +107,12 @@ static int RunSource(string name, string source, Func<string, string?> readModul
     {
         Console.Out.Flush();
         Console.Error.WriteLine($"{error.File ?? name}, {error}");
+        return 1;
+    }
+    catch (InsufficientExecutionStackException)
+    {
+        Console.Out.Flush();
+        Console.Error.WriteLine($"{name}: This is nested or chained too deeply to read or run.");
         return 1;
     }
     catch (Exception e) when (e is not OutOfMemoryException)

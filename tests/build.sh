@@ -35,6 +35,12 @@ actual=$("$lucode" build "$tmp/broken.luc" -o "$tmp/broken" 2>&1)
 [ "$actual" == "broken.luc, Line 1: Unknown command 'prnt'. Did you mean 'print'?" ] || { echo "FAIL: broken message: $actual"; fail=1; }
 [ ! -e "$tmp/broken" ] || { echo "FAIL: a broken program was built"; fail=1; }
 
+# A name worked out from the input never replaces a file that is not a Lucode build.
+printf 'precious' > "$tmp/keep"
+cp "$tmp/hello.luc" "$tmp/keep.luc"
+"$lucode" build "$tmp/keep.luc" >/dev/null 2>&1 && { echo "FAIL: build replaced an unrelated file"; fail=1; }
+[ "$(cat "$tmp/keep")" == "precious" ] || { echo "FAIL: unrelated file was changed"; fail=1; }
+
 # The plain lucode still runs files.
 actual=$("$lucode" "$tmp/hello.luc" <<< "Ann" 2>&1)
 [ "$actual" == "Name? Hello, Ann" ] || { echo "FAIL: plain run printed: $actual"; fail=1; }

@@ -212,3 +212,6 @@ Left on purpose: `add` in a loop is O(n^2) because lists are shared by reference
 
 ## 0.23.2 (from the Opus stress report)
 Fixed: REPL command table rebuilt from the interpreter after a failure (F-03 regression), a broken `when` is dropped (F-04), a failed `use` can be retried (F-05), `write` is atomic via temp file + rename (F-01), `append` adds a missing line break first (F-07). Next batch: stack probes (F-02), language-server message loop (F-08), run.sh exit codes and regression tests.
+
+## 0.23.3 (batch 2 of the Opus stress report)
+Stack probes (`EnsureSufficientExecutionStack`) in the parser and evaluator turn a stack overflow into "nested or chained too deeply" (F-02); the language server survives bad messages (F-08); run.sh checks exit codes (err_* must exit 1, others 0); new regression tests for: why silent second pass, rule chain limit, LSP module confinement, build overwrite guard, bad LSP messages, deep nesting.

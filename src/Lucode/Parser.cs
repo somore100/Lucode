@@ -166,6 +166,7 @@ public sealed class Parser
 
     private Stmt Statement()
     {
+        System.Runtime.CompilerServices.RuntimeHelpers.EnsureSufficientExecutionStack();
         var token = Peek();
 
         switch (token.Type)
@@ -203,6 +204,7 @@ public sealed class Parser
 
     private Stmt IfStatement()
     {
+        System.Runtime.CompilerServices.RuntimeHelpers.EnsureSufficientExecutionStack();
         var ifToken = Advance();
         var condition = Expression();
         EndOfLine("the 'if' condition");
@@ -586,6 +588,7 @@ public sealed class Parser
 
     private Expr Expression()
     {
+        System.Runtime.CompilerServices.RuntimeHelpers.EnsureSufficientExecutionStack();
         // Deep nesting would overflow the stack, which cannot be caught.
         if (++_depth > 200)
             throw Error(Peek(), "This is nested too deeply (more than 200 levels of brackets or values inside each other).");
@@ -617,6 +620,7 @@ public sealed class Parser
 
     private Expr Not()
     {
+        System.Runtime.CompilerServices.RuntimeHelpers.EnsureSufficientExecutionStack();
         if (Check(TokenType.Not))
         {
             var op = Advance();
@@ -683,6 +687,7 @@ public sealed class Parser
 
     private Expr Unary()
     {
+        System.Runtime.CompilerServices.RuntimeHelpers.EnsureSufficientExecutionStack();
         if (Check(TokenType.Minus))
         {
             var op = Advance();
@@ -706,6 +711,7 @@ public sealed class Parser
     /// <summary>A value, then any ".field" after it: person.address.city</summary>
     private Expr Primary()
     {
+        System.Runtime.CompilerServices.RuntimeHelpers.EnsureSufficientExecutionStack();
         var expr = PrimaryCore();
         while (Match(TokenType.Dot))
         {

@@ -33,6 +33,10 @@ public static class LanguageServer
         {
             errors.Add(error);
         }
+        catch (InsufficientExecutionStackException)
+        {
+            errors.Add(new LucodeError(1, "This is nested or chained too deeply to read or run."));
+        }
         catch (Exception e) when (e is not OutOfMemoryException)
         {
             errors.Add(new LucodeError(1, "Lucode could not check this file: " + e.Message));
@@ -52,6 +56,8 @@ public static class LanguageServer
 
         while (ReadMessage(input) is { } message)
         {
+          try
+          {
             string? method = message["method"]?.GetValue<string>();
             var id = message["id"];
             var args = message["params"];
@@ -117,6 +123,25 @@ public static class LanguageServer
                         });
                     break;
             }
+          }
+          catch (Exception e) when (e is not OutOfMemoryException)
+          {
+            // A message this server cannot understand must never take it down.
+            try
+            {
+                if ((message as JsonObject)?["id"] is { } badId)
+                    Send(output, new JsonObject
+                    {
+                        ["jsonrpc"] = "2.0",
+                        ["id"] = badId.DeepClone(),
+                        ["error"] = new JsonObject { ["code"] = -32603, ["message"] = "Could not handle this message: " + e.Message },
+                    });
+            }
+            catch (Exception)
+            {
+                // Even the error reply failed; carry on with the next message.
+            }
+          }
         }
         return 1; // input ended without 'exit'
     }
@@ -291,7 +316,14 @@ public static class LanguageServer
             if (n == 0) return null;
             read += n;
         }
-        return JsonNode.Parse(body);
+        try
+        {
+            return JsonNode.Parse(body) ?? new JsonObject();
+        }
+        catch (JsonException)
+        {
+            return new JsonObject(); // not JSON: skipped like any message we do not handle
+        }
     }
 
     private static string? ReadHeaderLine(Stream input)

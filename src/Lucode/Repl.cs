@@ -59,6 +59,12 @@ public static class Repl
                 Console.Out.Flush();
                 Console.Error.WriteLine(error.File is null ? error.ToString() : $"{error.File}, {error}");
             }
+            catch (InsufficientExecutionStackException)
+            {
+                Forget();
+                Console.Out.Flush();
+                Console.Error.WriteLine("This is nested or chained too deeply to read or run.");
+            }
             catch (Exception e) when (e is not OutOfMemoryException)
             {
                 Forget();
