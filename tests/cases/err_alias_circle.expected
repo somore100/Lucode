@@ -1,0 +1,1 @@
+a.luc, Line 1: Can't use "test.luc" as 't': that file is already being read, so the modules would use each other in a circle.

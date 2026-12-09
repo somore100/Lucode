@@ -159,6 +159,8 @@ public sealed class Interpreter
                 break;
 
             case IncludeStmt include:
+                if (include.Alias is not null)
+                    throw new LucodeError(include.Line, "'use ... as' is still being built and can't run yet.");
                 foreach (var inner in include.Body)
                     Execute(inner);
                 break;

@@ -16,7 +16,10 @@ public sealed record BinaryExpr(Expr Left, Token Operator, Expr Right, int Line)
 public sealed record LogicalExpr(Expr Left, Token Operator, Expr Right, int Line) : Expr(Line);
 
 /// <summary>A call to a command: "add 2 3". Gives back whatever the command gives.</summary>
-public sealed record CallExpr(string Name, List<Expr> Args, int Line) : Expr(Line);
+public sealed record CallExpr(string Name, List<Expr> Args, int Line, string? Module = null) : Expr(Line);
+
+/// <summary>"h.total": a variable or rule of a module that was loaded with `use "file" as h`. Read-only from outside.</summary>
+public sealed record ModuleVarExpr(string Module, string Name, int Line) : Expr(Line);
 
 /// <summary>"list 1, 2, 3" (or just "list" for an empty one).</summary>
 public sealed record ListExpr(List<Expr> Items, int Line) : Expr(Line);
@@ -89,8 +92,11 @@ public sealed record RemoveStmt(Expr Position, string Target, int Line) : Stmt(L
 public sealed record WriteStmt(Expr Value, Expr Path, int Line, bool Append = false) : Stmt(Line);
 public sealed record RemoveFieldStmt(string Field, string Target, int Line) : Stmt(Line);
 
-/// <summary>`use "helpers.luc"`: the statements of that file, which run here as if they were written in this spot.</summary>
-public sealed record IncludeStmt(string Path, string Key, List<Stmt> Body, int Line) : Stmt(Line);
+/// <summary>
+/// `use "helpers.luc"`: the statements of that file, which run here as if they were written in this spot.
+/// With `as h` (Alias) the file instead runs on its own, with names of its own, and is reached as h.name.
+/// </summary>
+public sealed record IncludeStmt(string Path, string Key, List<Stmt> Body, int Line, string? Alias = null) : Stmt(Line);
 
 /// <summary>"sort scores": the list is put in order (all numbers, or all text).</summary>
 public sealed record SortStmt(string Target, bool Descending, int Line) : Stmt(Line);

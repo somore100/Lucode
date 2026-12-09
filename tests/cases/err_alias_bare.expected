@@ -1,0 +1,1 @@
+test.luc, Line 2: 'h' names a module, so it needs a name after it, like: h.total

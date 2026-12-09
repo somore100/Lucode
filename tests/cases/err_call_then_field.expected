@@ -1,0 +1,1 @@
+test.luc, Line 3: This line is a value, not a command, so it does nothing on its own. To show it, start the line with 'print'.

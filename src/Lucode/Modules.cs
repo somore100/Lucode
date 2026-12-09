@@ -39,6 +39,18 @@ public static class SourceMap
 }
 
 /// <summary>
+/// What the parser knows about one namespace: the main program, or one module loaded with `use ... as`.
+/// Its commands (name -> number of inputs, so a call knows how many values to read), the modules it has
+/// given a name to, and the files it has already included plainly (each is included once).
+/// </summary>
+public sealed class ParseScope
+{
+    public Dictionary<string, int> Commands { get; } = new();
+    public Dictionary<string, ParseScope> Aliases { get; } = new();
+    public HashSet<string> Loaded { get; } = new();
+}
+
+/// <summary>
 /// Finds the files named by `use "file.luc"`. A file is identified by its path from the folder of the main
 /// file ("lib/helpers.luc"), and each is read once. Reading goes through a function, so a built program
 /// can answer from the files packed inside it.
@@ -47,7 +59,7 @@ public sealed class ModuleLoader
 {
     private readonly Func<string, string?> _read;
     private readonly string _mainKey;
-    private readonly HashSet<string> _loaded;
+    private readonly List<string> _parsing = new(); // the files being read right now, outermost first
 
     /// <summary>Every module read so far, for `lucode build` to pack.</summary>
     public List<(string Key, string Source)> Files { get; } = new();
@@ -56,8 +68,11 @@ public sealed class ModuleLoader
     {
         _mainKey = mainKey;
         _read = read;
-        _loaded = new HashSet<string> { mainKey };
     }
+
+    internal void Enter(string key) => _parsing.Add(key);
+
+    internal void Leave() => _parsing.RemoveAt(_parsing.Count - 1);
 
     /// <summary>A reader that looks for files in a folder.</summary>
     public static Func<string, string?> FileReader(string directory, bool confine = false) => key =>
@@ -97,8 +112,8 @@ public sealed class ModuleLoader
         new(mainKey, FileReader(directory, confine));
 
     /// <summary>Parses the main file; any `use` in it (and in the files it uses) is read on the way.</summary>
-    public List<Stmt> Parse(string source, Dictionary<string, int>? commands = null) =>
-        new Parser(new Lexer(source).Tokenize(), commands, this, _mainKey).Parse();
+    public List<Stmt> Parse(string source, ParseScope? scope = null) =>
+        new Parser(new Lexer(source).Tokenize(), scope, this, _mainKey).Parse();
 
     /// <summary>The path from the main file's folder to the file named by a `use` in the file <paramref name="currentKey"/>.</summary>
     public static string Resolve(string currentKey, string path)
@@ -118,25 +133,49 @@ public sealed class ModuleLoader
         return string.Join("/", parts);
     }
 
-    /// <summary>Reads and parses a module (once; a second `use` of the same file adds nothing).</summary>
-    public IncludeStmt Include(string path, string currentKey, Dictionary<string, int> commands, int line)
+    /// <summary>Reads and parses a module into the importing scope (once per scope; a second `use` of the same file adds nothing).</summary>
+    public IncludeStmt Include(string path, string currentKey, ParseScope scope, int line)
     {
         string key = Resolve(currentKey, path);
-        if (!_loaded.Add(key))
+        if (!scope.Loaded.Add(key))
             return new IncludeStmt(path, key, new List<Stmt>(), line);
 
         try
         {
-            string source = _read(key) ?? throw new LucodeError(line, $"Can't find the module \"{path}\".");
-            int lineBase = SourceMap.Register(key);
-            var body = new Parser(new Lexer(source, lineBase).Tokenize(), commands, this, key).Parse();
-            Files.Add((key, source));
-            return new IncludeStmt(path, key, body, line);
+            return new IncludeStmt(path, key, Load(path, key, scope, line), line);
         }
         catch
         {
-            _loaded.Remove(key); // a module that did not load can be tried again
+            scope.Loaded.Remove(key); // a module that did not load can be tried again
             throw;
         }
+    }
+
+    /// <summary>
+    /// `use "file" as name`: the file is read into a scope of its own, with its own commands, and the importing
+    /// scope reaches it through the name. Every `as` makes a fresh copy, even of a file that was read before.
+    /// </summary>
+    public IncludeStmt IncludeAs(string path, string alias, string currentKey, ParseScope importer, int line)
+    {
+        string key = Resolve(currentKey, path);
+        if (_parsing.Contains(key))
+            throw new LucodeError(line,
+                $"Can't use \"{path}\" as '{alias}': that file is already being read, so the modules would use each other in a circle.");
+
+        var module = new ParseScope();
+        var body = Load(path, key, module, line);
+        importer.Aliases[alias] = module; // only once the file has been read without errors
+        return new IncludeStmt(path, key, body, line, alias);
+    }
+
+    /// <summary>Reads the file <paramref name="key"/> and parses it into <paramref name="scope"/>.</summary>
+    private List<Stmt> Load(string path, string key, ParseScope scope, int line)
+    {
+        string source = _read(key) ?? throw new LucodeError(line, $"Can't find the module \"{path}\".");
+        int lineBase = SourceMap.Register(key);
+        var body = new Parser(new Lexer(source, lineBase).Tokenize(), scope, this, key).Parse();
+        if (!Files.Any(file => file.Key == key))
+            Files.Add((key, source));
+        return body;
     }
 }

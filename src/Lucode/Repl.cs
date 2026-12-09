@@ -19,7 +19,7 @@ public static class Repl
             Console.WriteLine($"Lucode {version}. Type 'exit' to leave.");
 
         var interpreter = new Interpreter();
-        var commands = new Dictionary<string, int>();
+        var scope = new ParseScope();
         SourceMap.Reset("<prompt>");
         var modules = new ModuleLoader("", ModuleLoader.FileReader(Directory.GetCurrentDirectory()));
 
@@ -44,13 +44,13 @@ public static class Repl
             void Forget()
             {
                 // After a failure the parser must know exactly the commands the interpreter has: no more, no fewer.
-                commands.Clear();
-                foreach (var (known, inputs) in interpreter.CommandArities()) commands[known] = inputs;
+                scope.Commands.Clear();
+                foreach (var (known, inputs) in interpreter.CommandArities()) scope.Commands[known] = inputs;
             }
 
             try
             {
-                var program = modules.Parse(chunk.ToString(), commands);
+                var program = modules.Parse(chunk.ToString(), scope);
                 interpreter.Run(program, finish: false);
             }
             catch (LucodeError error)

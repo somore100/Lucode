@@ -16,7 +16,7 @@ namespace Lucode;
 ///   change      := "add" expr "to" NAME | "remove" "item" sum "from" NAME | "sort" NAME [ "descending" ]
 ///   write       := ( "write" | "append" ) expr "to" expr
 ///   unset       := "remove" "field" NAME "from" NAME
-///   use         := "use" TEXT                          (top level only)
+///   use         := "use" TEXT [ "as" NAME ]            (top level only)
 ///   set         := "set" NAME "of" NAME "to" value | NAME ( "." NAME )+ "=" value
 ///   value       := NAME ":" expr ( "," NAME ":" expr )*     (a record)  |  expr
 ///   why         := "why" NAME NEWLINE
@@ -38,6 +38,7 @@ namespace Lucode;
 ///   primary     := NUMBER | TEXT | "true" | "false" | NAME | "(" expr ")"
 ///               | "list" ( expr ( "," expr )* )? | "record" ( NAME ":" expr ( "," NAME ":" expr )* )?
 ///               | NAME "of" primary | primary ( "." NAME )*
+///               | NAME "." NAME primary* | NAME "." NAME      (a module loaded with "as": its command, or its variable)
 ///               | "list" ( expr ( "," expr )* )? | "item" sum "of" primary | "count" "of" primary
 ///               | ( "upper" | "lower" | "number" | "ask" | "read" | "round" | "floor" | "ceiling" | "abs" | "sqrt" | "random" ) unary
 ///               | ( "sum" | "largest" | "smallest" | "average" ) "of" primary
@@ -81,20 +82,24 @@ public sealed class Parser
     private int _blockDepth; // 0 = top level of the file
     private bool _inCommand;  // true while reading the body of a 'to' block
 
-    // Commands defined so far (name -> number of inputs), so a call knows how many values to read.
+    // The names known so far: commands (name -> number of inputs, so a call knows how many values to read)
+    // and the modules given a name by 'use ... as'.
+    private readonly ParseScope _scope;
     private readonly Dictionary<string, int> _commands;
 
-    /// <param name="commands">Commands known from earlier input; the REPL passes the same one each time.</param>
     private readonly ModuleLoader? _modules;
     private readonly string _key; // which file these tokens are from, for 'use' to find files next to it
 
+    /// <param name="scope">The names known from earlier input; the REPL passes the same one each time.</param>
     /// <param name="modules">Reads the files named by 'use'; without it a 'use' line loads nothing.</param>
-    public Parser(List<Token> tokens, Dictionary<string, int>? commands = null, ModuleLoader? modules = null, string key = "")
+    public Parser(List<Token> tokens, ParseScope? scope = null, ModuleLoader? modules = null, string key = "")
     {
         _tokens = tokens;
-        _commands = commands ?? new();
+        _scope = scope ?? new ParseScope();
+        _commands = _scope.Commands;
         _modules = modules;
         _key = key;
+        _scope.Loaded.Add(key); // a file can't be included into itself
     }
 
     private List<LucodeError>? _errors;
@@ -104,9 +109,17 @@ public sealed class Parser
     {
         _errors = errors;
         var statements = new List<Stmt>();
-        while (!Check(TokenType.Eof))
-            if (Recover() is { } statement)
-                statements.Add(statement);
+        _modules?.Enter(_key);
+        try
+        {
+            while (!Check(TokenType.Eof))
+                if (Recover() is { } statement)
+                    statements.Add(statement);
+        }
+        finally
+        {
+            _modules?.Leave();
+        }
         return statements;
     }
 
@@ -157,8 +170,16 @@ public sealed class Parser
     public List<Stmt> Parse()
     {
         var statements = new List<Stmt>();
-        while (!Check(TokenType.Eof))
-            statements.Add(Statement());
+        _modules?.Enter(_key);
+        try
+        {
+            while (!Check(TokenType.Eof))
+                statements.Add(Statement());
+        }
+        finally
+        {
+            _modules?.Leave();
+        }
         return statements;
     }
 
@@ -254,11 +275,13 @@ public sealed class Parser
         if (!Check(TokenType.Identifier))
             throw Error(Peek(), "'to' needs a name, like: to add a b");
         var name = Advance();
+        NoModuleName(name, "a command");
 
         var inputs = new List<string>();
         while (Check(TokenType.Identifier))
         {
             var input = Advance();
+            NoModuleName(input, "an input of a command");
             if (inputs.Contains(input.Text))
                 throw Error(input, $"'{name.Text}' already has an input called '{input.Text}'.");
             inputs.Add(input.Text);
@@ -339,6 +362,7 @@ public sealed class Parser
         if (!Check(TokenType.Identifier))
             throw Error(Peek(), "'for each' needs a name for each item, like: for each item in things");
         var name = Advance();
+        NoModuleName(name, "the name of a loop's item");
         if (!IsWord("in"))
             throw Error(Peek(), $"Expected 'in' after 'for each {name.Text}', like: for each {name.Text} in things");
         Advance();
@@ -438,6 +462,7 @@ public sealed class Parser
         if (!Check(TokenType.Identifier))
             throw Error(Peek(), $"'rule' needs a name, like: rule can_enter = has_key and is_owner");
         var name = Advance();
+        NoModuleName(name, "a rule");
 
         if (!Match(TokenType.Equal))
             throw Error(Peek(), $"Expected '=' after 'rule {name.Text}', like: rule {name.Text} = ...");
@@ -456,14 +481,24 @@ public sealed class Parser
     {
         var name = Advance();
 
+        if (_scope.Aliases.ContainsKey(name.Text))
+        {
+            // h.greet "Sam" (a module's command as a line of its own). Nothing in a module can be assigned from outside.
+            if (Check(TokenType.Equal))
+                throw Error(name, $"'{name.Text}' names a module, so it can't be assigned a value.");
+            _pos--; // read it again as module.name
+            var moduleCall = Primary();
+            if (Check(TokenType.Equal))
+                throw Error(name, $"Can't change anything inside the module '{name.Text}' from outside: its values are read-only here.");
+            return CallLine(moduleCall, name, $"the call to '{name.Text}'");
+        }
+
         if (_commands.ContainsKey(name.Text))
         {
             if (Check(TokenType.Equal))
                 throw Error(name, $"'{name.Text}' is a command, so it can't be assigned a value.");
             _pos--; // read it again as a call
-            var call = Primary();
-            EndOfLine($"the call to '{name.Text}'");
-            return new ExprStmt(call, name.Line);
+            return CallLine(Primary(), name, $"the call to '{name.Text}'");
         }
 
         if (Check(TokenType.Dot))
@@ -494,11 +529,26 @@ public sealed class Parser
             if (!Check(TokenType.String))
                 throw Error(Peek(), "'use' needs the name of a file in quotes, like: use \"helpers.luc\"");
             var file = Advance();
-            EndOfLine("the 'use' line");
             string fileName = (string)file.Value!;
+
+            if (IsWord("as"))
+            {
+                // use "helpers.luc" as h
+                Advance();
+                if (!Check(TokenType.Identifier))
+                    throw Error(Peek(), "'use ... as' needs a name for the module, like: use \"helpers.luc\" as h");
+                var alias = Advance();
+                CheckModuleName(alias);
+                EndOfLine("the 'use' line");
+                return _modules is null
+                    ? new IncludeStmt(fileName, "", new List<Stmt>(), name.Line, alias.Text)
+                    : _modules.IncludeAs(fileName, alias.Text, _key, _scope, name.Line);
+            }
+
+            EndOfLine("the 'use' line");
             return _modules is null
                 ? new IncludeStmt(fileName, "", new List<Stmt>(), name.Line)
-                : _modules.Include(fileName, _key, _commands, name.Line);
+                : _modules.Include(fileName, _key, _scope, name.Line);
         }
 
         if (!Check(TokenType.Equal) && name.Text.Equals("set", StringComparison.OrdinalIgnoreCase))
@@ -558,6 +608,39 @@ public sealed class Parser
         var value = ValueOrRecord();
         EndOfLine($"the value of '{name.Text}'");
         return new AssignStmt(name.Text, value, name.Line);
+    }
+
+    /// <summary>A call used as a line of its own. Anything else (a plain value, a field of what a call gives) would do nothing, so it is an error.</summary>
+    private Stmt CallLine(Expr call, Token start, string after)
+    {
+        if (call is not CallExpr)
+            throw Error(start, "This line is a value, not a command, so it does nothing on its own. To show it, start the line with 'print'.");
+        EndOfLine(after);
+        return new ExprStmt(call, start.Line);
+    }
+
+    // Words with a meaning of their own, which can't be used as a module's name.
+    private static readonly string[] ContextWords =
+        { "count", "item", "of", "in", "each", "times", "from", "by", "with", "descending", "as", "is", "field" };
+
+    /// <summary>Checks the name after 'use ... as': a plain name that nothing else in this scope already uses.</summary>
+    private void CheckModuleName(Token alias)
+    {
+        string text = alias.Text;
+        if (Builtins.ContainsKey(text) || MathOf.Contains(text, StringComparer.OrdinalIgnoreCase)
+            || Commands.Contains(text, StringComparer.OrdinalIgnoreCase) || ContextWords.Contains(text, StringComparer.OrdinalIgnoreCase))
+            throw Error(alias, $"'{text}' is a word Lucode already uses, so it can't name a module.");
+        if (_commands.ContainsKey(text))
+            throw Error(alias, $"'{text}' is already a command, so it can't also name a module.");
+        if (_scope.Aliases.ContainsKey(text))
+            throw Error(alias, $"'{text}' already names a module.");
+    }
+
+    /// <summary>A name that already stands for a module can't also be something else, or 'h.total' would be ambiguous.</summary>
+    private void NoModuleName(Token name, string what)
+    {
+        if (_scope.Aliases.ContainsKey(name.Text))
+            throw Error(name, $"'{name.Text}' names a module, so it can't also be {what}.");
     }
 
     private List<Stmt> Block(string owner)
@@ -755,6 +838,8 @@ public sealed class Parser
                     : new RecordExpr(new List<(string Name, Expr Value)>(), token.Line);
             case TokenType.Identifier:
                 Advance();
+                if (_scope.Aliases.TryGetValue(token.Text, out var module))
+                    return ModuleMember(token, module);
                 if (!_commands.ContainsKey(token.Text) && token.Text.Equals("count", StringComparison.OrdinalIgnoreCase)
                     && IsWord("of"))
                 {
@@ -824,6 +909,29 @@ public sealed class Parser
             default:
                 throw Error(token, $"Expected a value but found {token.Describe()}.");
         }
+    }
+
+    /// <summary>`h.greet "Sam"` (a command of the module: one value per input) or `h.total` (a variable or rule of the module).</summary>
+    private Expr ModuleMember(Token alias, ParseScope module)
+    {
+        if (!Match(TokenType.Dot))
+            throw Error(alias, $"'{alias.Text}' names a module, so it needs a name after it, like: {alias.Text}.total");
+        if (!Check(TokenType.Identifier))
+            throw Error(Peek(), $"Expected a name after '{alias.Text}.', like: {alias.Text}.total");
+        var member = Advance();
+
+        if (!module.Commands.TryGetValue(member.Text, out int arity))
+            return new ModuleVarExpr(alias.Text, member.Text, member.Line);
+
+        var args = new List<Expr>();
+        for (int i = 0; i < arity; i++)
+        {
+            if (CheckAny(TokenType.Newline, TokenType.RightParen, TokenType.Eof))
+                throw Error(Peek(),
+                    $"'{alias.Text}.{member.Text}' needs {arity} value{(arity == 1 ? "" : "s")} but only got {i}.");
+            args.Add(Unary());
+        }
+        return new CallExpr(member.Text, args, member.Line, alias.Text);
     }
 
     /// <summary>A record written without a keyword (name: "Sam", age: 30), or any other value.</summary>

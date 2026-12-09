@@ -1,0 +1,3 @@
+to h
+    give 1
+use "helper.luc" as h
