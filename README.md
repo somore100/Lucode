@@ -24,7 +24,7 @@ else
     print "Access denied"
 ```
 
-> **Status:** early development, **v0.7**. The language works and is tested, but
+> **Status:** early development, **v0.25.0**. The language works and is tested, but
 > syntax may still change before 1.0.
 
 ## Why Lucode?
@@ -45,7 +45,7 @@ Everything else is kept deliberately plain:
 
 Lucode is for small programs that should be easy to read a month later:
 
-- **Small tools without a framework:** a calculator, a converter, a checker. No project setup, no packages.
+- **Small tools without a framework:** a calculator, a converter, a checker. No project setup, nothing to install besides Lucode.
 - **Live logic:** rules that stay up to date and `when` blocks that react, so a program can describe "how things relate".
 - **Readable automation:** scripts that read files, ask questions, and explain themselves with `why`.
 - **Desktop utilities and small business tools:** price lists, checklists, simple data sorting and reporting.
@@ -611,10 +611,7 @@ Blocks are marked by indentation (spaces, or tabs counted as 4).
 - [x] **v0.3 Reactions:** `when` runs a block the moment a condition becomes true
 - [x] **v0.3 Explanations:** `why` shows which values decided a rule
       (`can_enter is false, because is_owner is false`)
-
-### Next
-
-- [x] **v0.4 Repetition:** `repeat 3 times` and `while ...` (`for each` waits for lists)
+- [x] **v0.4 Repetition:** `repeat 3 times` and `while ...`
 - [x] **v0.5 Commands:** user-defined commands (functions) with inputs
 - [x] **v0.6 Lists:** `list 1, 2, 3`, `item N of`, `count of`, `add` / `remove`, `for each`, `in`
 - [x] **v0.7 Text and input:** `upper`, `lower`, `split`, `join`, `number`, `sort`, `ask`
@@ -623,7 +620,7 @@ Blocks are marked by indentation (spaces, or tabs counted as 4).
 
 - [x] Interactive mode: type Lucode and see results line by line
 - [x] VS Code extension: syntax highlighting for `.luc` files (`editors/vscode`, with icon)
-- [x] Language server (0.21.0): shows every parse error at once, hover help and completion (keywords, your own commands, variables and fields). Earlier: `lucode --lsp` shows the first parse error while typing, in any editor that supports LSP (VS Code client in `editors/vscode`). Not yet: run-time/static warnings, hover, completion
+- [x] Language server (0.21.0): `lucode --lsp` works in any editor that supports LSP (VS Code client in `editors/vscode`). It shows every parse error while you type, hover help and completion (keywords, your own commands, variables and fields). Not yet: run-time or static warnings
 - [x] Prebuilt downloads for Linux, Windows and macOS (no .NET install needed): pushing a `v*` tag builds them on GitHub (see Releases)
 - [x] `lucode build`: turn a program into one standalone file (copy of lucode + your program)
 - [x] `lucode build --deb` / `--rpm`: Debian/Ubuntu and Fedora packages (0.11.0 / 0.12.0)
@@ -638,7 +635,11 @@ Blocks are marked by indentation (spaces, or tabs counted as 4).
 - [x] Errors that name the Lucode way for Python and JavaScript habits (`len(x)`, `.append`, `elif`, `+=`, `f"..."`, ...) (0.24.1)
 - [x] Dot reads and list verbs: `items.count`, `.first`, `.last`, `.reversed`, `.sorted`, `name.trim.upper`; `insert`, `reverse`, `remove first` / `remove last` (0.25.0)
 - [x] One-line install script (`install.sh`, 0.17.0)
-- [ ] Homebrew and winget: `packaging/make-manifests.sh vX.Y.Z` writes the files; they still have to be published (a `homebrew-lucode` tap repo; a pull request to winget-pkgs)
+- [x] Homebrew tap ([somore100/homebrew-lucode](https://github.com/somore100/homebrew-lucode), currently 0.23.0): `brew install somore100/lucode/lucode`
+- [x] Writing files: `write`, `append`, `exists` and `lines`
+- [x] Several rules with the same name meaning "any of these is enough" (0.9.0)
+      (rule-based reasoning)
+- [ ] winget: `packaging/make-manifests.sh vX.Y.Z` writes the files; they still need a pull request to winget-pkgs
 - [ ] Bytecode (`.lucc`): errors found at build time and faster runs
 
 ### Visual programming
@@ -646,12 +647,6 @@ Blocks are marked by indentation (spaces, or tabs counted as 4).
 - [ ] Lucode language pack for [Blockliner](https://github.com/somore100/Blockliner),
       so Lucode programs can be built from blocks and nodes.
       Lucode stays a standalone, text-first language; Blockliner is one way to edit it.
-
-### Later ideas
-
-- [x] Several rules with the same name meaning "any of these is enough" (0.9.0)
-      (rule-based reasoning)
-- [ ] Writing files
 
 ## Project layout
 
@@ -662,11 +657,19 @@ src/Lucode/
   Ast.cs           the program tree
   Parser.cs        tokens -> tree (the grammar is documented at the top)
   Interpreter.cs   runs the tree, keeps variables, rules and when-blocks
+  Values.cs        lists, records and other values
+  Modules.cs       use "file.luc" and named modules
+  Docs.cs          help text for hover and completion
+  Habits.cs        hints for habits from other languages
+  Repl.cs          the interactive prompt
+  LanguageServer.cs  lucode --lsp
+  Bundle.cs        lucode build
+  Packages.cs      installers and packages
   LucodeError.cs   errors with line numbers, "did you mean" suggestions
   Program.cs       command-line entry point
 examples/          sample .luc programs
 tests/cases/       test programs (.luc) with expected output (.expected)
-tests/run.sh       runs all tests
+tests/run.sh       runs the test programs (lsp.sh, repl.sh, build.sh test the tools)
 editors/vscode/    VS Code extension: highlighting and icon for .luc files
 logo.jpg           the Lucode logo
 docs/HANDOFF.md    design decisions and current state, for contributors
@@ -675,7 +678,7 @@ docs/HANDOFF.md    design decisions and current state, for contributors
 ## Running the tests
 
 ```
-./tests/run.sh
+./tests/run.sh && ./tests/lsp.sh && ./tests/repl.sh && ./tests/build.sh
 ```
 
 Each `tests/cases/name.luc` is run and its output compared with
