@@ -1,0 +1,7 @@
+total = 100
+use "helper.luc" as h
+print total
+print h.total
+print h.bump 1
+print h.total
+print total

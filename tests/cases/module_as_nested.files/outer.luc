@@ -1,0 +1,5 @@
+use "inner.luc" as i
+to shout word
+    give i.up word
+depth = i.level + 1
+rule inner_value = i.level * 10

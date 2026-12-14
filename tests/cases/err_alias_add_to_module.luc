@@ -1,0 +1,3 @@
+use "helper.luc" as h
+print "start"
+add 1 to h

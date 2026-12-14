@@ -1,0 +1,4 @@
+use "geometry.luc" as g
+print g.area 2
+print upper g.unit
+print round (pi * 2)

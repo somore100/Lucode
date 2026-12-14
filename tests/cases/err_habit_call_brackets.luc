@@ -1,0 +1,3 @@
+to greet first last
+    print "Hi " + first + " " + last
+greet("Ann", "Bo")

@@ -1,0 +1,2 @@
+items = list
+print items.first

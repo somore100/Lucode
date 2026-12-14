@@ -1,0 +1,16 @@
+items = list 1, 2, 3
+reverse items
+print items
+reverse items
+print items
+empty = list
+reverse empty
+print empty
+one = list "x"
+reverse one
+print one
+words = list "red", "green", "blue"
+reverse words
+print words
+print words.reversed
+print words

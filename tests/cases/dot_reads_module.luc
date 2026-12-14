@@ -1,0 +1,5 @@
+use "helper.luc" as h
+print h.names.count
+print h.names.sorted
+print h.label.trim.upper
+print h.names.first

@@ -30,7 +30,10 @@ public sealed record ItemExpr(Expr Position, Expr Source, int Line) : Expr(Line)
 /// <summary>"name: "Sam", age: 30" (or just "record" for an empty one).</summary>
 public sealed record RecordExpr(List<(string Name, Expr Value)> Fields, int Line) : Expr(Line);
 
-/// <summary>"person.age" or "age of person": one field of a record.</summary>
+/// <summary>
+/// "person.age" or "age of person": one field of a record. On a list or a text the same shape reads
+/// something it knows about itself instead: "items.count", "name.upper" (see Docs.Reads).
+/// </summary>
 public sealed record FieldExpr(Expr Source, string Name, int Line) : Expr(Line);
 
 /// <summary>"count of scores": how many items a list has (or letters a text has).</summary>
@@ -61,8 +64,11 @@ public sealed record IfStmt(Expr Condition, List<Stmt> Then, List<Stmt>? Else, i
 /// </summary>
 public sealed record WhenStmt(Expr Condition, List<Stmt> Body, int Line) : Stmt(Line);
 
-/// <summary>"why name": prints the value of a variable or rule and which inputs decided it.</summary>
-public sealed record WhyStmt(VariableExpr Target, int Line) : Stmt(Line);
+/// <summary>
+/// "why name": prints the value of a variable or rule and which inputs decided it.
+/// "why h.name" (Module = "h") asks the same of a variable or rule inside the module h.
+/// </summary>
+public sealed record WhyStmt(VariableExpr Target, int Line, string? Module = null) : Stmt(Line);
 
 /// <summary>"repeat count times" + block: runs the block that many times.</summary>
 public sealed record RepeatStmt(Expr Count, List<Stmt> Body, int Line) : Stmt(Line);
@@ -100,6 +106,15 @@ public sealed record IncludeStmt(string Path, string Key, List<Stmt> Body, int L
 
 /// <summary>"sort scores": the list is put in order (all numbers, or all text).</summary>
 public sealed record SortStmt(string Target, bool Descending, int Line) : Stmt(Line);
+
+/// <summary>"reverse scores": the list's items are put in the opposite order.</summary>
+public sealed record ReverseStmt(string Target, int Line) : Stmt(Line);
+
+/// <summary>"insert 5 at 2 in scores": the list gets the value at that place, and the items from there on move up one.</summary>
+public sealed record InsertStmt(Expr Value, Expr Position, string Target, int Line) : Stmt(Line);
+
+/// <summary>"remove first from scores" / "remove last from scores": the list loses its first (or last) item.</summary>
+public sealed record RemoveEndStmt(string Target, bool Last, int Line) : Stmt(Line);
 
 /// <summary>"person.age = 31" or "set age of person to 31": the record gets that field set (a new field is added).</summary>
 public sealed record SetFieldStmt(string Target, List<string> Path, Expr Value, int Line) : Stmt(Line);

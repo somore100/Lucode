@@ -1,0 +1,19 @@
+items = list 3, 1, 2
+rule size = items.count
+rule biggest = items.sorted.last
+when items.count > 4
+    print "five or more"
+print size
+print biggest
+add 10 to items
+print size
+print biggest
+insert 7 at 1 in items
+reverse items
+print items
+for each n in items.sorted
+    print n
+to shout text
+    give text.trim.upper + "!"
+print shout "  hey "
+why size

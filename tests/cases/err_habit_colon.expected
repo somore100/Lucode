@@ -1,0 +1,1 @@
+test.luc, Line 2: Lucode lines don't end with ':'. Remove it: the indented lines below already make the block.

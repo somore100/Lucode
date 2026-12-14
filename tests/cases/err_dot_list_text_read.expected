@@ -1,0 +1,1 @@
+test.luc, Line 2: Can't read 'upper' of a list (list "a", "b"): a list only has .count, .first, .last, .reversed and .sorted. '.upper' works on text.

@@ -1,0 +1,2 @@
+items = list "a", "b"
+print items.upper

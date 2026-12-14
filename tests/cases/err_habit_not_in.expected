@@ -1,0 +1,1 @@
+test.luc, Line 2: Lucode has no 'not in'. Put the 'not' first, like: not (3 in items)

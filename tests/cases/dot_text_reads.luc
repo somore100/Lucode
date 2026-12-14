@@ -1,0 +1,20 @@
+name = "  Lu Code "
+print name.trim
+print name.trim.upper
+print name.trim.lower
+print name.count
+print name.trim.count
+print name.trim.first
+print name.trim.last
+print name.trim.reversed
+print "level".reversed
+word = "level"
+if word = word.reversed
+    print word + " is a palindrome"
+word = "lucode"
+if word = word.reversed
+    print "palindrome"
+else
+    print word + " is not one"
+print "abc".upper
+print ("ab" + "cd").upper

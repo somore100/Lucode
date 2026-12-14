@@ -1,0 +1,3 @@
+to twice n
+    give n * 2
+total = 7

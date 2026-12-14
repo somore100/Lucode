@@ -1,0 +1,5 @@
+use "helper.luc" as h
+print h.greet "Ann"
+print h.total
+print h.total + 1
+h.shout "hey"

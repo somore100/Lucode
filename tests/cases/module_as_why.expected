@@ -1,0 +1,4 @@
+15
+c.total is 15, because c.price is 5 and c.qty is 3
+30
+double_total is 30, because c.total is 15

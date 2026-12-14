@@ -1,0 +1,1 @@
+test.luc, Line 2: Lucode has no '+='. Write it out, like: count = count + 1

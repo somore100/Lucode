@@ -1,0 +1,6 @@
+use "calc.luc" as c
+print c.total
+why c.total
+rule double_total = c.total * 2
+print double_total
+why double_total

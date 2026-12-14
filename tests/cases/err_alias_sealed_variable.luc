@@ -1,0 +1,3 @@
+secret = 42
+use "peek.luc" as p
+print p.look

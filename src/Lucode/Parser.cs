@@ -13,7 +13,8 @@ namespace Lucode;
 ///   repeat      := "repeat" expr "times" NEWLINE block
 ///   while       := "while" expr NEWLINE block
 ///   for         := "for" "each" NAME "in" expr NEWLINE block
-///   change      := "add" expr "to" NAME | "remove" "item" sum "from" NAME | "sort" NAME [ "descending" ]
+///   change      := "add" expr "to" NAME | "insert" expr "at" sum "in" NAME | "remove" "item" sum "from" NAME
+///               | "remove" ( "first" | "last" ) "from" NAME | "sort" NAME [ "descending" ] | "reverse" NAME
 ///   write       := ( "write" | "append" ) expr "to" expr
 ///   unset       := "remove" "field" NAME "from" NAME
 ///   use         := "use" TEXT [ "as" NAME ]            (top level only)
@@ -37,7 +38,7 @@ namespace Lucode;
 ///   power       := primary ( "^" unary )?
 ///   primary     := NUMBER | TEXT | "true" | "false" | NAME | "(" expr ")"
 ///               | "list" ( expr ( "," expr )* )? | "record" ( NAME ":" expr ( "," NAME ":" expr )* )?
-///               | NAME "of" primary | primary ( "." NAME )*
+///               | NAME "of" primary | primary ( "." NAME )*      (a record's field; a list or text reads count, first, upper ...)
 ///               | NAME "." NAME primary* | NAME "." NAME      (a module loaded with "as": its command, or its variable)
 ///               | "list" ( expr ( "," expr )* )? | "item" sum "of" primary | "count" "of" primary
 ///               | ( "upper" | "lower" | "number" | "ask" | "read" | "round" | "floor" | "ceiling" | "abs" | "sqrt" | "random" ) unary
@@ -50,7 +51,7 @@ public sealed class Parser
     // "sum of scores", "largest of scores": read like "count of scores".
     private static readonly string[] MathOf = { "sum", "largest", "smallest", "average" };
 
-    private static readonly string[] Commands = { "print", "if", "else", "rule", "when", "why", "repeat", "while", "to", "give", "for", "add", "remove", "sort", "write", "append", "set", "use" };
+    private static readonly string[] Commands = { "print", "if", "else", "rule", "when", "why", "repeat", "while", "to", "give", "for", "add", "remove", "sort", "write", "append", "set", "use", "reverse", "insert" };
 
     // Words that work on values. Each is only special when a value follows, so they still work as names.
     // The second part is the little word between the two values, if there are two.
@@ -276,6 +277,10 @@ public sealed class Parser
             throw Error(Peek(), "'to' needs a name, like: to add a b");
         var name = Advance();
         NoModuleName(name, "a command");
+        if (Check(TokenType.LeftParen))
+            // to greet(first, last): brackets and commas around the inputs are a habit from other languages.
+            // (Not Error(): that would take 'greet(' for a call of some other language's function.)
+            throw new LucodeError(name.Line, Habits.Inputs("to " + (Spaced(_pos - 1) ?? $"{name.Text} a b")));
 
         var inputs = new List<string>();
         while (Check(TokenType.Identifier))
@@ -357,7 +362,22 @@ public sealed class Parser
     {
         var forToken = Advance();
         if (!IsWord("each"))
+        {
+            // for x in items (Python, JavaScript): Lucode says 'for each'
+            if (Check(TokenType.Identifier) && PeekAt(1) is { Type: TokenType.Identifier } inWord
+                && inWord.Text.Equals("in", StringComparison.OrdinalIgnoreCase))
+            {
+                var listToken = PeekAt(2); // (not 'source': that name is used further down this method)
+                if (listToken.Type == TokenType.Identifier && listToken.Text.Equals("range", StringComparison.OrdinalIgnoreCase))
+                    throw Error(Peek(), $"Lucode counts with: repeat 10 times. To go through a list, write: for each {Peek().Text} in items");
+                string things = listToken.Type == TokenType.Identifier
+                                && PeekAt(3).Type is (TokenType.Newline or TokenType.Colon or TokenType.Eof)
+                    ? listToken.Text
+                    : "things";
+                throw Error(Peek(), $"Lucode writes 'for each', like: for each {Peek().Text} in {things}");
+            }
             throw Error(Peek(), "Expected 'each' after 'for', like: for each item in things");
+        }
         Advance();
         if (!Check(TokenType.Identifier))
             throw Error(Peek(), "'for each' needs a name for each item, like: for each item in things");
@@ -374,7 +394,10 @@ public sealed class Parser
         return new ForEachStmt(name.Text, source, body, forToken.Line);
     }
 
-    /// <summary>"add value to scores" / "remove item 2 from scores" / "sort scores". Reads from the first word.</summary>
+    /// <summary>
+    /// "add value to scores" / "insert value at 2 in scores" / "remove item 2 from scores" / "remove last from scores" /
+    /// "sort scores" / "reverse scores". Reads from the first word.
+    /// </summary>
     private Stmt ListChange()
     {
         var word = Advance();
@@ -385,6 +408,40 @@ public sealed class Parser
             if (descending) Advance();
             EndOfLine("the 'sort' line");
             return new SortStmt(sorted, descending, word.Line);
+        }
+
+        if (word.Text.Equals("reverse", StringComparison.OrdinalIgnoreCase))
+        {
+            var turnedTarget = ListName("reverse");
+            EndOfLine("the 'reverse' line");
+            return new ReverseStmt(turnedTarget, word.Line);
+        }
+
+        if (word.Text.Equals("insert", StringComparison.OrdinalIgnoreCase))
+        {
+            if (Check(TokenType.Newline))
+                throw Error(word, "'insert' needs a value, a position and a list, like: insert 5 at 2 in scores");
+            Expr insertValue;
+            if (Check(TokenType.Identifier) && IsWordAt(_pos + 1, "at")
+                && !_commands.ContainsKey(Peek().Text) && !_scope.Aliases.ContainsKey(Peek().Text))
+            {
+                // A plain name right before 'at' is the value itself, even when it is also a word that takes a value
+                // ('item' would look like 'item 2 of xs', 'number' like 'number text').
+                var plain = Advance();
+                insertValue = new VariableExpr(plain.Text, plain.Line);
+            }
+            else
+                insertValue = ValueOrRecord();
+            if (!IsWord("at"))
+                throw Error(Peek(), "Expected 'at' after the value, like: insert 5 at 2 in scores");
+            Advance();
+            var insertAt = Sum(); // (not a whole expression, which would take the 'in' for a comparison)
+            if (!IsWord("in"))
+                throw Error(Peek(), "Expected 'in' after the position, like: insert 5 at 2 in scores");
+            Advance();
+            var insertTarget = ListName("insert");
+            EndOfLine("the 'insert' line");
+            return new InsertStmt(insertValue, insertAt, insertTarget, word.Line);
         }
 
         if (word.Text.Equals("add", StringComparison.OrdinalIgnoreCase))
@@ -411,12 +468,26 @@ public sealed class Parser
             if (!Check(TokenType.Identifier))
                 throw Error(Peek(), "'remove field ... from' needs the name of a record, like: remove field age from person");
             var holder = Advance();
+            NotChangeable(holder);
             EndOfLine("the 'remove' line");
             return new RemoveFieldStmt(fieldName.Text, holder.Text, word.Line);
         }
 
+        if (IsWord("first") || IsWord("last"))
+        {
+            // remove first from scores / remove last from scores
+            var endWord = Advance();
+            string which = endWord.Text.ToLowerInvariant();
+            if (!IsWord("from"))
+                throw Error(Peek(), $"Expected 'from' after '{endWord.Text}', like: remove {which} from scores");
+            Advance();
+            var endTarget = ListName("remove");
+            EndOfLine("the 'remove' line");
+            return new RemoveEndStmt(endTarget, which == "last", word.Line);
+        }
+
         if (!IsWord("item"))
-            throw Error(Peek(), "'remove' needs an item or a field, like: remove item 2 from scores");
+            throw Error(Peek(), "'remove' needs an item or a field, like: remove item 2 from scores, remove last from scores or remove field age from person");
         Advance();
         var position = Sum();
         if (!IsWord("from"))
@@ -431,7 +502,16 @@ public sealed class Parser
     {
         if (!Check(TokenType.Identifier))
             throw Error(Peek(), $"'{after}' needs the name of a list at the end.");
-        return Advance().Text;
+        var name = Advance();
+        NotChangeable(name);
+        return name.Text;
+    }
+
+    /// <summary>A module's name can't be the target of a change: its values are read-only from outside.</summary>
+    private void NotChangeable(Token target)
+    {
+        if (_scope.Aliases.ContainsKey(target.Text))
+            throw Error(target, $"'{target.Text}' names a module, and nothing inside a module can be changed from outside: its values are read-only here.");
     }
 
     private Stmt WhyStatement()
@@ -440,6 +520,21 @@ public sealed class Parser
         if (!Check(TokenType.Identifier))
             throw Error(Peek(), "'why' needs a name, like: why can_enter");
         var name = Advance();
+
+        if (_scope.Aliases.TryGetValue(name.Text, out var module))
+        {
+            // why h.total: the same question, asked of a value inside the module h
+            if (!Match(TokenType.Dot))
+                throw Error(name, $"'{name.Text}' names a module, so 'why' needs a name inside it, like: why {name.Text}.total");
+            if (!Check(TokenType.Identifier))
+                throw Error(Peek(), $"Expected a name after '{name.Text}.', like: why {name.Text}.total");
+            var member = Advance();
+            if (module.Commands.ContainsKey(member.Text))
+                throw Error(member, $"'{name.Text}.{member.Text}' is a command, not a value, so 'why' can't explain it.");
+            EndOfLine($"'why {name.Text}.{member.Text}'");
+            return new WhyStmt(new VariableExpr(member.Text, member.Line), whyToken.Line, name.Text);
+        }
+
         EndOfLine($"'why {name.Text}'");
         return new WhyStmt(new VariableExpr(name.Text, name.Line), whyToken.Line);
     }
@@ -513,7 +608,20 @@ public sealed class Parser
             }
             string shown = $"{name.Text}.{string.Join(".", path)}";
             if (!Match(TokenType.Equal))
+            {
+                // items.count or name.upper as a line of its own: a value, which does nothing there
+                if (EndsLine(_pos) && path.All(Docs.IsRead))
+                {
+                    string instead = path.Count == 1 && path[0] == "reversed" ? $" To reverse the list itself, write: reverse {name.Text}"
+                        : path.Count == 1 && path[0] == "sorted" ? $" To sort the list itself, write: sort {name.Text}"
+                        : " To show it, start the line with 'print'.";
+                    throw Error(name, $"'{shown}' is a value, so it does nothing on its own.{instead}");
+                }
+                // items.sort or items.clear as a line of its own: a method of another language
+                if (path.Count == 1 && EndsLine(_pos) && Habits.Method(path[0], name.Text) is { } way)
+                    throw Error(name, $"Lucode has no '.{path[0]}'. Write: {way}");
                 throw Error(Peek(), $"Expected '=' after '{shown}', like: {shown} = 31");
+            }
             if (Check(TokenType.Newline))
                 throw Error(name, $"'{shown} =' needs a value after the '='.");
             var fieldValue = ValueOrRecord();
@@ -563,6 +671,7 @@ public sealed class Parser
             if (!Check(TokenType.Identifier))
                 throw Error(Peek(), "'set ... of' needs the name of a record, like: set age of person to 31");
             var target = Advance();
+            NotChangeable(target);
             if (!Match(TokenType.To))
                 throw Error(Peek(), $"Expected 'to' after '{target.Text}', like: set {field.Text} of {target.Text} to 31");
             if (Check(TokenType.Newline))
@@ -574,7 +683,9 @@ public sealed class Parser
 
         if (!Check(TokenType.Equal) && (name.Text.Equals("add", StringComparison.OrdinalIgnoreCase)
                                         || name.Text.Equals("remove", StringComparison.OrdinalIgnoreCase)
-                                        || name.Text.Equals("sort", StringComparison.OrdinalIgnoreCase)))
+                                        || name.Text.Equals("sort", StringComparison.OrdinalIgnoreCase)
+                                        || name.Text.Equals("reverse", StringComparison.OrdinalIgnoreCase)
+                                        || name.Text.Equals("insert", StringComparison.OrdinalIgnoreCase)))
         {
             _pos--;
             return ListChange();
@@ -598,6 +709,12 @@ public sealed class Parser
 
         if (!Match(TokenType.Equal))
         {
+            // x += 1, elif, def, return ...: habits from other languages get the Lucode way to write them.
+            if ((CompoundHabit(name) ?? Habits.Word(name.Text, LineAfter(_pos), Spaced(_pos))) is { } habit)
+                throw Error(name, habit);
+            if (Check(TokenType.Comma) && PeekAt(1).Type == TokenType.Identifier && PeekAt(2).Type is (TokenType.Equal or TokenType.Comma))
+                // a, b = 1, 2
+                throw Error(name, $"Lucode sets one name at a time, each on its own line, like: {name.Text} = 1");
             string hint = Suggest.Hint(name.Text, Commands);
             throw Error(name, $"Unknown command '{name.Text}'.{hint}");
         }
@@ -662,6 +779,13 @@ public sealed class Parser
     private void EndOfLine(string after)
     {
         if (Match(TokenType.Newline)) return;
+        if (Check(TokenType.Comma))
+            // print "a", "b" or greet "Sam", 30: commas between values are a habit from other languages
+            throw Error(Peek(), CommaHabit(after));
+        if (Check(TokenType.Identifier) && EndsLine(_pos + 1) && LineStartsWith(BlockStarts)
+            && Habits.Filler(Peek().Text) is { } filler)
+            // if x = 1 then, while x < 3 do
+            throw Error(Peek(), filler);
         throw Error(Peek(), $"Unexpected {Peek().Describe()} after {after}.");
     }
 
@@ -887,22 +1011,26 @@ public sealed class Parser
                 }
                 if (_commands.TryGetValue(token.Text, out var arity))
                 {
+                    int nameAt = _pos - 1; // (the name was just read)
                     var args = new List<Expr>();
                     for (int i = 0; i < arity; i++)
                     {
                         if (CheckAny(TokenType.Newline, TokenType.RightParen, TokenType.Eof))
                             throw Error(Peek(),
                                 $"'{token.Text}' needs {arity} value{(arity == 1 ? "" : "s")} but only got {i}.");
+                        if (Check(TokenType.Comma))
+                            throw Error(Peek(), InputsHabit(nameAt)); // greet "Sam", 30
                         args.Add(Unary());
                     }
                     return new CallExpr(token.Text, args, token.Line);
                 }
                 return new VariableExpr(token.Text, token.Line);
             case TokenType.LeftParen:
+                int opened = _pos;
                 Advance();
                 var inner = ValueOrRecord();
                 if (!Match(TokenType.RightParen))
-                    throw Error(Peek(), "Missing ')' to close the '('.");
+                    throw Error(Peek(), Check(TokenType.Comma) ? CommaInBrackets(opened) : "Missing ')' to close the '('.");
                 return inner;
             case TokenType.Newline:
                 throw Error(token, "The line ends too early; a value is missing.");
@@ -923,12 +1051,15 @@ public sealed class Parser
         if (!module.Commands.TryGetValue(member.Text, out int arity))
             return new ModuleVarExpr(alias.Text, member.Text, member.Line);
 
+        int memberAt = _pos - 1; // (the command's name was just read)
         var args = new List<Expr>();
         for (int i = 0; i < arity; i++)
         {
             if (CheckAny(TokenType.Newline, TokenType.RightParen, TokenType.Eof))
                 throw Error(Peek(),
                     $"'{alias.Text}.{member.Text}' needs {arity} value{(arity == 1 ? "" : "s")} but only got {i}.");
+            if (Check(TokenType.Comma))
+                throw Error(Peek(), InputsHabit(memberAt, alias.Text + ".")); // h.greet "Sam", 30
             args.Add(Unary());
         }
         return new CallExpr(member.Text, args, member.Line, alias.Text);
@@ -983,5 +1114,190 @@ public sealed class Parser
         return true;
     }
 
-    private static LucodeError Error(Token token, string message) => new(token.Line, message);
+    private LucodeError Error(Token token, string message)
+    {
+        // A line that broke on a habit from another language (len(x), items.append(5), a ':' at the end, f"...")
+        // says how to write it in Lucode instead. Only the token being read right now is looked at.
+        int at = Math.Min(_pos, _tokens.Count - 1);
+        if (ReferenceEquals(token, _tokens[at]) && HabitAt(at) is { } habit)
+            message = habit;
+        return new LucodeError(token.Line, message);
+    }
+
+    // ----- Habits from other languages (see Habits.cs); only used once a line has already failed -----
+
+    // The lines that open a block, where a ':' or 'then' at the end is a habit from another language.
+    private static readonly TokenType[] BlockStarts =
+        { TokenType.If, TokenType.Else, TokenType.While, TokenType.When, TokenType.Repeat, TokenType.For, TokenType.To };
+
+    /// <summary>What to write in Lucode, when the token at <paramref name="at"/> is where another language's habit broke the line.</summary>
+    private string? HabitAt(int at) => _tokens[at].Type switch
+    {
+        // if x > 3:
+        TokenType.Colon when EndsLine(at + 1) => LineStartsWith(BlockStarts) ? Habits.TrailingColon : Habits.Colon,
+        // len(items), items.append(5), name.upper()
+        TokenType.LeftParen => ParenHabit(at),
+        // f"Hello {name}"
+        TokenType.String when at > 0 && _tokens[at - 1] is { Type: TokenType.Identifier } before
+                              && before.Text.Equals("f", StringComparison.OrdinalIgnoreCase) => Habits.FormattedText,
+        // if x not in items
+        TokenType.Not when IsWordAt(at + 1, "in") => NotInHabit(at),
+        _ => null,
+    };
+
+    /// <summary>len(items), items.append(5), name.upper(): a '(' right after a name that another language calls this way.</summary>
+    private string? ParenHabit(int open)
+    {
+        if (open < 1 || _tokens[open - 1] is not { Type: TokenType.Identifier } name)
+            return null;
+        // The value in the brackets, when it is a single simple one, so the hint can use it.
+        string? arg = TokenAt(open + 2).Type == TokenType.RightParen ? Simple(TokenAt(open + 1)) : null;
+        if (open >= 2 && _tokens[open - 2].Type == TokenType.Dot)
+        {
+            string? target = open >= 3 ? Simple(_tokens[open - 3]) : null;
+            // items.count(), name.upper(): the dot reads are real, they just take no brackets
+            if (Docs.IsRead(name.Text))
+                return Habits.NoBrackets(name.Text, target);
+            return Habits.Method(name.Text, target, arg) is { } way ? $"Lucode has no '.{name.Text}(...)'. Write: {way}" : null;
+        }
+        return Habits.Call(name.Text, arg);
+    }
+
+    /// <summary>x not in items, with the two sides as written when each is a single name or value.</summary>
+    private string NotInHabit(int at)
+    {
+        string? left = at >= 2 && TokenAt(at - 2).Type is (TokenType.If or TokenType.While or TokenType.When
+                           or TokenType.Equal or TokenType.Print or TokenType.Give or TokenType.And or TokenType.Or)
+            ? Simple(TokenAt(at - 1))
+            : null;
+        string? right = TokenAt(at + 3).Type is (TokenType.Newline or TokenType.Eof or TokenType.Colon
+                            or TokenType.And or TokenType.Or)
+            ? Simple(TokenAt(at + 2))
+            : null;
+        return Habits.NotIn(left, right);
+    }
+
+    /// <summary>A ',' where the line should have ended: print "a", "b" / greet "Sam", 30 / to greet first, last / x = 1, 2.</summary>
+    private string CommaHabit(string after)
+    {
+        int start = LineStart();
+        var first = _tokens[start];
+        if (first.Type == TokenType.Print)
+            return Habits.PrintOneValue;
+        if (first.Type == TokenType.To)
+            return Habits.Inputs("to " + (Spaced(start + 1) ?? "greet first last"));
+        if (first.Type == TokenType.Identifier && _commands.ContainsKey(first.Text))
+            return InputsHabit(start);
+        if (first.Type == TokenType.Identifier && _scope.Aliases.ContainsKey(first.Text) && TokenAt(start + 2).Type == TokenType.Identifier)
+            return InputsHabit(start + 2, first.Text + ".");
+        return $"Unexpected ',' after {after}. A list is written with 'list' first, like: list 1, 2, 3";
+    }
+
+    /// <summary>print("a", "b"), greet("Sam", 30), (1, 2): a ',' inside brackets, which only hold one value.</summary>
+    private string CommaInBrackets(int open)
+    {
+        var before = TokenAt(open - 1);
+        if (open > 0 && before.Type == TokenType.Print)
+            return Habits.PrintOneValue;
+        if (open > 0 && before.Type == TokenType.Identifier && _commands.ContainsKey(before.Text))
+            return InputsHabit(open - 1);
+        if (open > 0 && before.Type == TokenType.Identifier && Builtins.TryGetValue(before.Text, out var builtin))
+            return $"Brackets hold one value, so ',' can't go here. Write: {builtin.Example}";
+        return Habits.BracketComma;
+    }
+
+    /// <summary>The 'inputs go after the name' hint for the command named at <paramref name="nameAt"/>, using its own values when they are simple.</summary>
+    private string InputsHabit(int nameAt, string before = "") =>
+        Habits.Inputs(before + (Spaced(nameAt) ?? $"{_tokens[nameAt].Text} \"Sam\" 30"));
+
+    /// <summary>x += 1, x -= 2, x++, x := 5 at the start of a line (the lexer reads '+=' as '+' and '='), or null.</summary>
+    private string? CompoundHabit(Token name)
+    {
+        var sign = Peek();
+        if (sign.Type == TokenType.Colon && PeekAt(1).Type == TokenType.Equal)
+            return Habits.Compound(name.Text, ":=", SimpleAt(2));
+        if (sign.Type is not (TokenType.Plus or TokenType.Minus or TokenType.Star or TokenType.Slash or TokenType.Percent or TokenType.Caret))
+            return null;
+        if (PeekAt(1).Type == TokenType.Equal)
+            return Habits.Compound(name.Text, sign.Text + "=", SimpleAt(2));
+        if (PeekAt(1).Type == sign.Type && sign.Type is (TokenType.Plus or TokenType.Minus))
+            return Habits.Compound(name.Text, sign.Text + sign.Text, null);
+        return null;
+    }
+
+    /// <summary>The token <paramref name="offset"/> ahead as it would be written, if it is simple and the last thing on its line.</summary>
+    private string? SimpleAt(int offset) => EndsLine(_pos + offset + 1) ? Simple(PeekAt(offset)) : null;
+
+    /// <summary>A number, name, true/false or text as it would be written, or null for anything else.</summary>
+    private static string? Simple(Token token) => token.Type switch
+    {
+        TokenType.Number or TokenType.Identifier or TokenType.True or TokenType.False => token.Text,
+        TokenType.String => "\"" + token.Text.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\n", "\\n").Replace("\t", "\\t") + "\"",
+        _ => null,
+    };
+
+    /// <summary>
+    /// A name and its values the Lucode way, greet "Sam" 30 from greet("Sam", 30) or greet "Sam", 30: the line from
+    /// <paramref name="from"/> without its brackets, commas and a ':' at the end. Null unless it holds only simple values.
+    /// </summary>
+    private string? Spaced(int from)
+    {
+        var parts = new List<string>();
+        for (int at = from; !EndsLine(at); at++)
+        {
+            var token = _tokens[at];
+            if (token.Type is (TokenType.LeftParen or TokenType.RightParen or TokenType.Comma)
+                || (token.Type == TokenType.Colon && EndsLine(at + 1)))
+                continue;
+            if (Simple(token) is not { } part)
+                return null;
+            parts.Add(part);
+        }
+        return parts.Count > 0 ? string.Join(" ", parts) : null;
+    }
+
+    /// <summary>
+    /// The rest of the line from <paramref name="from"/> as it was written, without a ':' at its end.
+    /// Null when it is empty or holds more than names, values and signs.
+    /// </summary>
+    private string? LineAfter(int from)
+    {
+        var parts = new List<string>();
+        for (int at = from; !EndsLine(at); at++)
+        {
+            var token = _tokens[at];
+            if (token.Type == TokenType.Colon && EndsLine(at + 1))
+                break;
+            bool sign = token.Type is (TokenType.Plus or TokenType.Minus or TokenType.Star or TokenType.Slash
+                or TokenType.Percent or TokenType.Caret or TokenType.Equal or TokenType.NotEqual or TokenType.Less
+                or TokenType.LessEqual or TokenType.Greater or TokenType.GreaterEqual or TokenType.And or TokenType.Or
+                or TokenType.Not or TokenType.Is);
+            string? part = sign ? token.Text : Simple(token);
+            if (part is null)
+                return null;
+            parts.Add(part);
+        }
+        return parts.Count > 0 ? string.Join(" ", parts) : null;
+    }
+
+    /// <summary>Where the line being read starts.</summary>
+    private int LineStart()
+    {
+        int at = Math.Clamp(_pos - 1, 0, _tokens.Count - 1);
+        while (at > 0 && _tokens[at - 1].Type is not (TokenType.Newline or TokenType.Indent or TokenType.Dedent))
+            at--;
+        return at;
+    }
+
+    /// <summary>True when the line being read starts with one of these kinds of token.</summary>
+    private bool LineStartsWith(params TokenType[] types) => types.Contains(_tokens[LineStart()].Type);
+
+    /// <summary>The token at <paramref name="at"/>; past the end, the last one (end of file).</summary>
+    private Token TokenAt(int at) => _tokens[Math.Clamp(at, 0, _tokens.Count - 1)];
+
+    /// <summary>True when the token at <paramref name="at"/> is the end of its line.</summary>
+    private bool EndsLine(int at) => TokenAt(at).Type is TokenType.Newline or TokenType.Eof;
+
+    private bool IsWordAt(int at, string word) =>
+        TokenAt(at) is { Type: TokenType.Identifier } token && token.Text.Equals(word, StringComparison.OrdinalIgnoreCase);
 }

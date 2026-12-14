@@ -5,3 +5,8 @@ Line 3: 'missing_name' has no value yet.
 12
 Line 1: 'when' needs a true/false condition, but got a number (3).
 1
+8
+7
+Line 1: 'h' names a module, so it can't be assigned a value.
+tests/repl_bad.luc, Line 1: 'zzz_undefined' has no value yet.
+7

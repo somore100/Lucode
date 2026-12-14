@@ -1,0 +1,3 @@
+to sparkle
+    print "main sparkle"
+use "m.luc" as m

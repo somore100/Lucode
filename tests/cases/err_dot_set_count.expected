@@ -1,0 +1,1 @@
+test.luc, Line 2: Can't set a field of 'items': it's a list (list 1, 2), not a record. '.count' can be read from it, but not set.

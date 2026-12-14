@@ -1,0 +1,1 @@
+test.luc, Line 2: Lucode has no '++'. Write it out, like: x = x + 1

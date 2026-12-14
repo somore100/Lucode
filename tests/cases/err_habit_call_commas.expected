@@ -1,0 +1,1 @@
+test.luc, Line 3: A command's inputs go after its name, with spaces and no brackets or commas, like: greet "Sam" "Lee"

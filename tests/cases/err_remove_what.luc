@@ -1,0 +1,2 @@
+items = list 1, 2
+remove 1 from items

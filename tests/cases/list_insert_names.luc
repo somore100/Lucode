@@ -1,0 +1,6 @@
+item = 7
+number = 8
+lines = list 1, 2
+insert item at 1 in lines
+insert number at 2 in lines
+print lines

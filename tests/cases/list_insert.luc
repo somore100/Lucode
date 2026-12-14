@@ -1,0 +1,17 @@
+scores = list 10, 20, 30
+insert 5 at 1 in scores
+print scores
+insert 25 at 4 in scores
+print scores
+insert 99 at 6 in scores
+print scores
+x = 3
+insert x * 2 at count of scores in scores
+print scores
+empty = list
+insert "a" at 1 in empty
+print empty
+copy = scores
+insert 0 at 1 in copy
+print count of copy
+print count of scores

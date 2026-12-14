@@ -1,0 +1,1 @@
+test.luc, Line 2: 'items.reversed' is a value, so it does nothing on its own. To reverse the list itself, write: reverse items

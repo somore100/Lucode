@@ -1,0 +1,1 @@
+test.luc, Line 2: 'items.count' is a value, so it does nothing on its own. To show it, start the line with 'print'.

@@ -46,6 +46,9 @@ public static class Repl
                 // After a failure the parser must know exactly the commands the interpreter has: no more, no fewer.
                 scope.Commands.Clear();
                 foreach (var (known, inputs) in interpreter.CommandArities()) scope.Commands[known] = inputs;
+                // Likewise for modules: a 'use ... as' that was read but never finished loading must not stay known.
+                foreach (var alias in scope.Aliases.Keys.ToList())
+                    if (!interpreter.HasModule(alias)) scope.Aliases.Remove(alias);
             }
 
             try

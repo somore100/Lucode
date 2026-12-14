@@ -1,0 +1,3 @@
+price = 99
+to show amount
+    print amount

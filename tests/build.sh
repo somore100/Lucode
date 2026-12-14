@@ -41,11 +41,14 @@ cp "$tmp/hello.luc" "$tmp/keep.luc"
 "$lucode" build "$tmp/keep.luc" >/dev/null 2>&1 && { echo "FAIL: build replaced an unrelated file"; fail=1; }
 [ "$(cat "$tmp/keep")" == "precious" ] || { echo "FAIL: unrelated file was changed"; fail=1; }
 
-# A module given a name with 'as': the names used through it are checked when the program is built, and its file is packed.
+# A module given a name with 'as': the names used through it are checked when the program is built, and its file is packed with the program.
 mkdir "$tmp/named"
 printf 'to greet who\n    give "Hi " + who\ntotal = 7\n' > "$tmp/named/helper.luc"
 printf 'use "helper.luc" as h\nprint h.greet "Ann"\nprint h.total + 1\n' > "$tmp/named/main.luc"
-"$lucode" build "$tmp/named/main.luc" -o "$tmp/named/app" >/dev/null || { echo "FAIL: build with a named module"; fail=1; }
+"$lucode" build "$tmp/named/main.luc" -o "$tmp/named-app" >/dev/null || { echo "FAIL: build with a named module"; fail=1; }
+rm -rf "$tmp/named" # the built program must carry the module with it
+actual=$(cd / && "$tmp/named-app" 2>&1)
+[ "$actual" == $'Hi Ann\n8' ] || { echo "FAIL: built program with a named module printed: $actual"; fail=1; }
 
 # The plain lucode still runs files.
 actual=$("$lucode" "$tmp/hello.luc" <<< "Ann" 2>&1)

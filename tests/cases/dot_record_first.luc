@@ -1,0 +1,11 @@
+person = name: "Sam", count: 3, first: "S"
+print person.count
+print person.first
+print count of person
+scores = list 5, 6
+box = items: scores, label: "x"
+print box.items.count
+print box.items.last
+print last of box.items
+print upper of "abc"
+print first of "abc"

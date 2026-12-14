@@ -1,0 +1,8 @@
+items = list 1, 2, 3
+to shuffle xs
+    insert 0 at 1 in xs
+    reverse xs
+    remove last from xs
+    give xs
+print shuffle items
+print items

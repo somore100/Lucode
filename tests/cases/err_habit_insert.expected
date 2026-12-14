@@ -1,0 +1,1 @@
+test.luc, Line 2: Lucode has no '.insert(...)'. Write: insert 5 at 1 in items

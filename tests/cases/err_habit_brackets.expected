@@ -1,0 +1,1 @@
+test.luc, Line 1: Lucode has no '['. A list is written list 1, 2, 3, and an item is read with: item 1 of items (counting from 1)

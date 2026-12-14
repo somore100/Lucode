@@ -170,8 +170,15 @@ public sealed class Lexer
             {
                 case '+': Add(TokenType.Plus, "+", line); break;
                 case '-': Add(TokenType.Minus, "-", line); break;
-                case '*': Add(TokenType.Star, "*", line); break;
-                case '/': Add(TokenType.Slash, "/", line); break;
+                case '*':
+                    if (next == '*') throw new LucodeError(line, Habits.DoubleStar);
+                    Add(TokenType.Star, "*", line);
+                    break;
+                case '/':
+                    if (next == '/') throw new LucodeError(line, Habits.DoubleSlash);
+                    if (next == '*') throw new LucodeError(line, Habits.SlashStar);
+                    Add(TokenType.Slash, "/", line);
+                    break;
                 case '%': Add(TokenType.Percent, "%", line); break;
                 case '^': Add(TokenType.Caret, "^", line); break;
                 case '(': Add(TokenType.LeftParen, "(", line); break;
@@ -201,7 +208,8 @@ public sealed class Lexer
                     else Add(TokenType.Greater, ">", line);
                     break;
                 default:
-                    throw new LucodeError(line, $"Unexpected character '{c}'.");
+                    // ' [ { ; & | and friends: habits from other languages get the Lucode way instead.
+                    throw new LucodeError(line, Habits.Symbol(c, next) ?? $"Unexpected character '{c}'.");
             }
             pos++;
         }

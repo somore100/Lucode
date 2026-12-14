@@ -1,6 +1,6 @@
 using Lucode;
 
-const string Version = "0.23.3";
+const string Version = "0.25.0";
 
 // A program built with 'lucode build' carries its own text: run that and ignore the command line.
 if (Bundle.ReadEmbedded() is { } embedded)

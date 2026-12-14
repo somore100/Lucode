@@ -1,0 +1,1 @@
+test.luc, Line 2: Can't read 'len' of a list (list 1, 2): a list only has .count, .first, .last, .reversed and .sorted. Write: items.count

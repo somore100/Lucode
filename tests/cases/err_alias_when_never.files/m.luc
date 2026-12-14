@@ -1,0 +1,2 @@
+when door_open
+    print "open"

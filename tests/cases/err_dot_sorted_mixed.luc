@@ -1,0 +1,2 @@
+items = list 3, "a"
+print items.sorted

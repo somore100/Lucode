@@ -230,6 +230,50 @@ if 82 in scores
   phrases, so they still work as names (`for each item in items`).
 - `for` and `list` are keywords.
 
+#### Reading a list or text with a dot
+
+A dot reads something a list or text knows about itself, the way `person.age` reads a field of a record:
+
+```
+scores = list 30, 5, 100, 12
+print scores.count            # 4, the same as: count of scores
+print scores.first            # 30
+print scores.last             # 12
+print scores.sorted           # list 5, 12, 30, 100
+print scores.reversed         # list 12, 100, 5, 30
+print scores                  # still list 30, 5, 100, 12: a dot only reads
+
+name = "  Lu Code "
+print name.trim.upper         # LU CODE (reads chain from left to right)
+print name.count              # 10
+print "level".reversed        # level
+```
+
+- `.count`, `.first`, `.last` and `.reversed` work on lists and on text (a letter at a time). `.sorted` needs a
+  list; `.upper`, `.lower` and `.trim` need text (`name.upper` is the same as `upper name`).
+- A dot read never changes anything: it gives a new value and the original stays as it was. To change the
+  list itself, use the verbs below.
+- `first of scores` works too, just as `age of person` does. A record's own field always wins: if `person`
+  has a field called `count`, `person.count` reads that field.
+- `.first` and `.last` of an empty list or text are an error, and so is `.sorted` of a list that mixes numbers and text.
+- Reads can't be set: `scores.count = 5` says so.
+
+#### Changing a list: verbs
+
+```
+add 5 to scores               # on the end
+insert 5 at 2 in scores       # becomes item 2; the items from there on move up one
+remove item 2 from scores
+remove first from scores
+remove last from scores
+reverse scores                # the same items, the other way round
+sort scores                   # see Sorting below
+```
+
+- `insert value at position in list`: position 1 is the front, and one more than the count is the end.
+- Like `add`, these give the variable a new list, so `when` blocks notice, and inside a command they stay local.
+- `remove first` and `remove last` of an empty list are an error.
+
 ### Records
 
 A record holds named fields, like a person with a name and an age:
@@ -273,6 +317,29 @@ variables and `when` blocks all become yours, so a rule in one file can watch a 
 - Using the same name in two files is the usual "already defined" error. An error inside a module names its file:
   `helpers.luc, Line 4: ...`.
 - `lucode build` packs every file the program uses into the result, so the built program runs without them.
+
+#### A module with a name: `use ... as`
+
+```
+use "helpers.luc" as h
+print h.double 21     # 42: a command of helpers.luc, with h. in front
+print h.greeting      # a variable or rule of helpers.luc
+h.hello "Sam"         # a command that prints, as a line of its own
+```
+
+`use "file.luc" as h` runs the file in a world of its own and gives it a name. Nothing in it mixes with your program:
+
+- The file can't see your variables, rules or commands, and you can't see its names unless you write `h.` first. So two
+  files can use the same names without clashing.
+- `h.double 21` hands the inputs to the module's command. They are worked out in *your* program first, so
+  `h.show price` passes your `price`, even if the module has a `price` of its own.
+- `h.total` reads a variable or rule of the module. You can use it in a rule (`rule big = h.total > 5`), watch it with
+  `when`, and ask `why h.total`, but you can't change anything inside a module from outside: `h.total = 1` is an error.
+- Every `as` makes a fresh copy: `use "a.luc" as x` and `use "a.luc" as y` run the file twice, once for each name.
+- A module can use other modules the same way (but two files can't use each other in a circle).
+- The name can't be a word Lucode already uses, and a name that stands for a module can't also be a variable, rule,
+  command or input. Records are not affected: `person.age` still reads a field.
+- A plain `use "file.luc"` works exactly as before. Use `as` when a file should stay apart from your program.
 
 ### Commands: `to` and `give`
 
@@ -329,6 +396,8 @@ print replace "a" with "o" in "banana" # bonono
   anything else.
 - Wrap a bigger expression in parentheses: `upper (first + last)`. Without them
   the word takes just the next value: `upper a + b` is `(upper a) + b`.
+- `upper`, `lower` and `trim` can also be written after a dot, which reads left to right and chains:
+  `name.upper`, `name.trim.lower`. See Lists for the other reads (`.count`, `.first`, `.last`, `.reversed`).
 - `upper`, `lower`, `trim`, `number`, `split`, `join`, `find`, `replace` (and `ask`, `sort`, `write`) are only special
   when a value follows, so they still work as names.
 
@@ -370,7 +439,8 @@ print scores                  # list 5, 12, 30, 100
 (ignoring capital letters). A list that mixes numbers and text is an error.
 Add `descending` for biggest first or Z to A: `sort scores descending`.
 Like `add` and `remove`, it changes the variable, so `b = a` first if you want
-to keep the original.
+to keep the original. Or read a sorted copy with a dot: `scores.sorted` leaves
+`scores` as it is.
 
 ### Input: `ask`
 
@@ -526,6 +596,9 @@ Blocks are marked by indentation (spaces, or tabs counted as 4).
 - `#` starts a comment.
 - Keywords ignore case (`IF`, `Print`, `NOT` all work); names don't.
 - Errors stop the program and give the line number.
+- Habits from Python or JavaScript get the Lucode way in the error. For example,
+  `items.append(5)` says `Write: add 5 to items`, `elif` says `else if`, and
+  `x += 1` says `x = x + 1`. Code that already works is never affected.
 
 ## Roadmap
 
@@ -561,6 +634,9 @@ Blocks are marked by indentation (spaces, or tabs counted as 4).
 - [x] Records: `person = name: "Sam", age: 30`, `person.age`, `age of person` (0.18.0)
 - [x] Math words: `round`, `floor`, `ceiling`, `abs`, `sqrt`, `random`, `^`, `pi`, `sum of`/`largest of`/`smallest of`/`average of` (0.19.0)
 - [x] Modules: `use "file.luc"` (0.20.0)
+- [x] Named modules: `use "file.luc" as h`, then `h.total` and `h.greet "Sam"` (0.24.0)
+- [x] Errors that name the Lucode way for Python and JavaScript habits (`len(x)`, `.append`, `elif`, `+=`, `f"..."`, ...) (0.24.1)
+- [x] Dot reads and list verbs: `items.count`, `.first`, `.last`, `.reversed`, `.sorted`, `name.trim.upper`; `insert`, `reverse`, `remove first` / `remove last` (0.25.0)
 - [x] One-line install script (`install.sh`, 0.17.0)
 - [ ] Homebrew and winget: `packaging/make-manifests.sh vX.Y.Z` writes the files; they still have to be published (a `homebrew-lucode` tap repo; a pull request to winget-pkgs)
 - [ ] Bytecode (`.lucc`): errors found at build time and faster runs

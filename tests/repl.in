@@ -18,4 +18,11 @@ when n
 
 y = 1
 print y
+use "tests/repl_helper.luc" as h
+print h.twice 4
+print h.total
+h = 1
+use "tests/repl_bad.luc" as b
+use "tests/repl_helper.luc" as b
+print b.total
 exit

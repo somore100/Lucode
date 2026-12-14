@@ -1,0 +1,1 @@
+test.luc, Line 2: Can't read 'count' of a number (5): only a record has fields. '.count' works on a list or text.

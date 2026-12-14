@@ -71,7 +71,7 @@ public static class LanguageServer
                         {
                             ["textDocumentSync"] = 1, // 1 = send the whole text
                             ["hoverProvider"] = true,
-                            ["completionProvider"] = new JsonObject(),
+                            ["completionProvider"] = new JsonObject { ["triggerCharacters"] = new JsonArray(".") },
                         },
                         ["serverInfo"] = new JsonObject { ["name"] = "lucode", ["version"] = version },
                     });
@@ -109,7 +109,11 @@ public static class LanguageServer
 
                 case "textDocument/completion":
                     string? completing = args?["textDocument"]?["uri"]?.GetValue<string>();
-                    Reply(output, id, Completions(completing is not null && documents.TryGetValue(completing, out var open) ? open : ""));
+                    string completeText = completing is not null && documents.TryGetValue(completing, out var open) ? open : "";
+                    // Right after a '.' only what a dot can read is useful: the reads of a list or text, and the file's record fields.
+                    bool afterDot = AfterDot(completeText, args?["position"]?["line"]?.GetValue<int>(),
+                        args?["position"]?["character"]?.GetValue<int>());
+                    Reply(output, id, afterDot ? DotCompletions(completeText) : Completions(completeText));
                     break;
 
                 default:
@@ -276,6 +280,51 @@ public static class LanguageServer
             if (seen.Add(name.Groups["name"].Value)) items.Add(Item(name.Groups["name"].Value, 6, null));
         foreach (Match field in Regex.Matches(text, @"\b(?<name>[A-Za-z_]\w*):"))
             if (seen.Add(field.Groups["name"].Value)) items.Add(Item(field.Groups["name"].Value, 5, null));
+        return items;
+    }
+
+    /// <summary>
+    /// True when the cursor is right after a '.' that follows a name, a text or a closing bracket (the start of
+    /// items.count), with or without part of the next word typed. A decimal point (3.5) doesn't count.
+    /// </summary>
+    private static bool AfterDot(string text, int? line, int? character)
+    {
+        if (line is null || character is null) return false;
+        var lines = text.Split('\n');
+        if (line < 0 || line >= lines.Length) return false;
+        string content = lines[line.Value].TrimEnd('\r');
+        static bool InWord(char c) => char.IsLetterOrDigit(c) || c == '_';
+
+        int at = Math.Clamp(character.Value, 0, content.Length);
+        while (at > 0 && InWord(content[at - 1])) at--; // back over the part of the word already typed
+        int dot = at - 1;
+        if (dot < 1 || content[dot] != '.') return false;
+        char before = content[dot - 1];
+        if (before is '"' or ')') return true;
+        if (!InWord(before)) return false;
+        int start = dot;
+        while (start > 0 && InWord(content[start - 1])) start--;
+        return !char.IsDigit(content[start]);
+    }
+
+    /// <summary>What can follow a '.': the reads of a list or text (items.count, name.upper) and the record fields the file uses.</summary>
+    private static JsonArray DotCompletions(string text)
+    {
+        var items = new JsonArray();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        // Kinds are from the protocol: 5 = field, 10 = property.
+        foreach (var read in Docs.Reads)
+            if (seen.Add(read.Name))
+                items.Add(new JsonObject
+                {
+                    ["label"] = read.Name,
+                    ["kind"] = 10,
+                    ["detail"] = read.OfList && read.OfText ? "list or text" : read.OfList ? "list" : "text",
+                    ["documentation"] = read.Summary,
+                });
+        foreach (Match field in Regex.Matches(text, @"\b(?<name>[A-Za-z_]\w*):"))
+            if (seen.Add(field.Groups["name"].Value))
+                items.Add(new JsonObject { ["label"] = field.Groups["name"].Value, ["kind"] = 5 });
         return items;
     }
 

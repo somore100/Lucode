@@ -1,0 +1,8 @@
+items = list 1, 2, 3, 4
+remove first from items
+print items
+remove last from items
+print items
+remove last from items
+remove last from items
+print items

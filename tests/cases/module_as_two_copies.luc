@@ -1,0 +1,4 @@
+use "who.luc" as a
+use "who.luc" as b
+print a.name
+print b.name

@@ -1,0 +1,5 @@
+to greet who
+    give "Hi " + who
+to shout word
+    print word + "!"
+total = 7

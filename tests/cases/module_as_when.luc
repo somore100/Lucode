@@ -1,0 +1,4 @@
+use "helper.luc" as h
+when h.total > 5
+    print "big"
+print "end"

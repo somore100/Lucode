@@ -1,0 +1,1 @@
+test.luc, Line 2: Lucode has no 'return'. A command hands back a value with 'give', like: give n * 2

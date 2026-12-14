@@ -1,0 +1,4 @@
+total = 5
+to bump n
+    total = total + n
+    give total

@@ -1,0 +1,2 @@
+to greet(first, last):
+    print "Hi " + first + " " + last

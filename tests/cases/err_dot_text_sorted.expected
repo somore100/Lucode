@@ -1,0 +1,1 @@
+test.luc, Line 2: Can't read 'sorted' of text "Sam": text only has .count, .first, .last, .reversed, .upper, .lower and .trim. '.sorted' works on a list.

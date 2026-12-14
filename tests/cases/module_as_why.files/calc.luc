@@ -1,0 +1,3 @@
+price = 5
+qty = 3
+rule total = price * qty

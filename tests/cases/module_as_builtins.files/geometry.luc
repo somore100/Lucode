@@ -1,0 +1,3 @@
+to area r
+    give round (pi * r * r)
+unit = "cm"

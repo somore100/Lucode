@@ -1,0 +1,17 @@
+scores = list 30, 5, 100, 12
+print scores.count
+print scores.first
+print scores.last
+print scores.reversed
+print scores.sorted
+print scores
+print scores.sorted.first
+print scores.reversed.last
+print scores.sorted.reversed
+empty = list
+print empty.count
+print empty.reversed
+print empty.sorted
+print first of scores
+print last of scores
+print count of scores.sorted

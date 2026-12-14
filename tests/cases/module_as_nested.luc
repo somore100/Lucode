@@ -1,0 +1,4 @@
+use "outer.luc" as o
+print o.shout "hi"
+print o.depth
+print o.inner_value

@@ -27,6 +27,10 @@ public sealed class Interpreter
     private int _callDepth;
     private const int MaxCallDepth = 200;
 
+    // Files loaded with "use ... as h". Each one runs in an Interpreter of its own, sealed off from this one
+    // (it can't see our variables, rules or commands), and is reached only by its name: h.total, h.greet "Sam".
+    private readonly Dictionary<string, Interpreter> _modules = new();
+
     // 'give' sets these and every block stops running statements until the command call picks the value up.
     // (An exception here was far too slow: every call that gave a value paid for one.)
     private bool _giving;
@@ -129,6 +133,32 @@ public sealed class Interpreter
                 Assign(sort.Target, Sorted(sortFrom, sort.Descending, sort.Line), sort.Line);
                 break;
 
+            case ReverseStmt reverse:
+                var reverseFrom = CurrentList(reverse.Target, reverse.Line, "reverse");
+                var turnedAround = new List<object>(reverseFrom);
+                turnedAround.Reverse();
+                Assign(reverse.Target, turnedAround, reverse.Line);
+                break;
+
+            case InsertStmt insert:
+                var insertInto = CurrentList(insert.Target, insert.Line, "insert into");
+                var insertValue = Evaluate(insert.Value);
+                int insertAt = InsertPosition(Evaluate(insert.Position), insertInto.Count, insert.Line);
+                var inserted = new List<object>(insertInto);
+                inserted.Insert(insertAt, insertValue);
+                Assign(insert.Target, inserted, insert.Line);
+                break;
+
+            case RemoveEndStmt ends:
+                var endsFrom = CurrentList(ends.Target, ends.Line, "remove from");
+                if (endsFrom.Count == 0)
+                    throw new LucodeError(ends.Line,
+                        $"The list is empty, so there is no {(ends.Last ? "last" : "first")} item to remove.");
+                var endsLeft = new List<object>(endsFrom);
+                endsLeft.RemoveAt(ends.Last ? endsLeft.Count - 1 : 0);
+                Assign(ends.Target, endsLeft, ends.Line);
+                break;
+
             case WriteStmt write:
                 string writeTo = RequireText(Evaluate(write.Path), "write ... to", write.Line);
                 try
@@ -158,9 +188,11 @@ public sealed class Interpreter
                 Assign(unset.Target, unsetRecord.Without(unset.Field), unset.Line);
                 break;
 
+            case IncludeStmt { Alias: not null } named:
+                LoadModule(named);
+                break;
+
             case IncludeStmt include:
-                if (include.Alias is not null)
-                    throw new LucodeError(include.Line, "'use ... as' is still being built and can't run yet.");
                 foreach (var inner in include.Body)
                     Execute(inner);
                 break;
@@ -169,8 +201,13 @@ public sealed class Interpreter
                 var newValue = Evaluate(set.Value);
                 var holder = LookUp(new VariableExpr(set.Target, set.Line));
                 if (holder is not RecordValue record)
+                {
+                    // items.count = 5: a list or text can be read that way, but not set
+                    bool readOnly = (holder is List<object> || holder is string) && Docs.IsRead(set.Path[0]);
                     throw new LucodeError(set.Line,
-                        $"Can't set a field of '{set.Target}': it's {TypeName(holder)} {Describe(holder)}, not a record.");
+                        $"Can't set a field of '{set.Target}': it's {TypeName(holder)} {Describe(holder)}, not a record."
+                        + (readOnly ? $" '.{set.Path[0]}' can be read from it, but not set." : ""));
+                }
                 Assign(set.Target, WithPath(record, set.Path, 0, newValue, set.Line), set.Line);
                 break;
 
@@ -243,7 +280,7 @@ public sealed class Interpreter
                 break;
 
             case WhyStmt why:
-                _output.WriteLine(Explain(why.Target));
+                _output.WriteLine(why.Module is null ? Explain(why.Target) : ExplainInModule(why));
                 break;
 
             case IfStmt ifStmt:
@@ -322,6 +359,67 @@ public sealed class Interpreter
     /// <summary>The names and input counts of the commands defined so far (the prompt rebuilds its parser's table from this).</summary>
     public Dictionary<string, int> CommandArities() => _commands.ToDictionary(c => c.Key, c => c.Value.Inputs.Count);
 
+    /// <summary>True once "use ... as name" has finished here (the prompt forgets names whose file never loaded).</summary>
+    public bool HasModule(string name) => _modules.ContainsKey(name);
+
+    // ----- Modules ("use ... as h") -----
+
+    /// <summary>Runs the file in an Interpreter of its own and keeps it under its name.</summary>
+    private void LoadModule(IncludeStmt include)
+    {
+        string name = include.Alias!;
+        if (_modules.ContainsKey(name))
+            throw new LucodeError(include.Line, $"'{name}' already names a module.");
+        if (_variables.ContainsKey(name) || _rules.ContainsKey(name))
+            throw new LucodeError(include.Line, $"'{name}' is already a variable or rule, so it can't also name a module.");
+        if (_commands.ContainsKey(name))
+            throw new LucodeError(include.Line, $"'{name}' is already a command, so it can't also name a module.");
+
+        // It starts as empty as a program of its own (nothing of ours is handed over), and prints and reads where we do.
+        var module = new Interpreter(_output, _input);
+        // Run to the end like any program: a 'when' still waiting when its file is over is a mistake there too.
+        module.Run(include.Body);
+        _modules[name] = module;
+    }
+
+    /// <summary>Changes where this interpreter, and every module it has loaded, prints.</summary>
+    private void SetOutput(TextWriter writer)
+    {
+        _output = writer;
+        foreach (var module in _modules.Values)
+            module.SetOutput(writer);
+    }
+
+    private Interpreter ModuleNamed(string name, int line) =>
+        _modules.TryGetValue(name, out var module)
+            ? module
+            : throw new LucodeError(line, $"The module '{name}' hasn't been loaded.");
+
+    /// <summary>The value of a variable or rule of this module, read from outside. Reading is all that's allowed.</summary>
+    private object ReadMember(string name, string moduleName, int line)
+    {
+        if (_variables.TryGetValue(name, out var value))
+            return value;
+        if (_rules.TryGetValue(name, out var lines))
+            return EvaluateRule(name, lines, line);
+        throw NoSuchMember(name, moduleName, line);
+    }
+
+    private LucodeError NoSuchMember(string name, string moduleName, int line)
+    {
+        var known = _variables.Keys.Concat(_rules.Keys).Concat(_commands.Keys).ToList();
+        return new LucodeError(line, $"The module '{moduleName}' has no value named '{name}'.{Suggest.Hint(name, known)}");
+    }
+
+    /// <summary>"why h.total": explained inside the module, with every name it mentions shown as h.name.</summary>
+    private string ExplainInModule(WhyStmt why)
+    {
+        var module = ModuleNamed(why.Module!, why.Line);
+        if (!module._variables.ContainsKey(why.Target.Name) && !module._rules.ContainsKey(why.Target.Name))
+            throw module.NoSuchMember(why.Target.Name, why.Module!, why.Line);
+        return module.Explain(why.Target, why.Module + ".");
+    }
+
     /// <summary>Sets a variable. Inside a command it stays local; at the top level 'when' blocks are checked.</summary>
     private void Assign(string name, object value, int line)
     {
@@ -382,13 +480,28 @@ public sealed class Interpreter
         return (int)d - 1;
     }
 
+    /// <summary>Like <see cref="Position"/>, but for putting an item in: one past the last is allowed, because that is the end of the list.</summary>
+    private static int InsertPosition(object position, int count, int line)
+    {
+        if (position is not double d || d != Math.Floor(d))
+            throw new LucodeError(line, $"A position must be a whole number, but got {TypeName(position)} {Describe(position)}.");
+        if (d < 1)
+            throw new LucodeError(line, $"Positions start at 1, so nothing can go at {Format(d)}.");
+        if (d > count + 1)
+            throw new LucodeError(line, count == 0
+                ? $"The list is empty, so the only place to insert is position 1, but got {Format(d)}."
+                : $"The list has {count} item{(count == 1 ? "" : "s")}, so an item can go at positions 1 to {count + 1}, but got {Format(d)}.");
+        return (int)d - 1;
+    }
+
     // ----- 'why' -----
 
     /// <summary>"name is value", plus ", because ..." naming the inputs that decided a rule.</summary>
-    private string Explain(VariableExpr target)
+    /// <param name="prefix">"h." when the question is asked of module h from outside, so its names read as h.name.</param>
+    private string Explain(VariableExpr target, string prefix = "")
     {
         var value = Evaluate(target); // also reports unknown names and rule loops
-        string text = $"{target.Name} is {Show(value)}";
+        string text = $"{prefix}{target.Name} is {Show(value)}";
         if (_locals is not null && _locals.ContainsKey(target.Name))
             return text;
         if (_variables.ContainsKey(target.Name) || !_rules.TryGetValue(target.Name, out var lines))
@@ -398,30 +511,30 @@ public sealed class Interpreter
         // so that pass is silent, and (like every rule) sees only the top-level values, never a command's locals.
         var savedOutput = _output;
         var savedLocals = _locals;
-        _output = TextWriter.Null;
+        SetOutput(TextWriter.Null); // modules loaded here stay quiet too
         _locals = null;
         try
         {
-            return text + ExplainBecause(lines);
+            return text + ExplainBecause(lines, prefix);
         }
         finally
         {
-            _output = savedOutput;
+            SetOutput(savedOutput);
             _locals = savedLocals;
         }
     }
 
     /// <summary>The ", because ..." part of a 'why' answer ("" when no input decided it).</summary>
-    private string ExplainBecause(List<RuleStmt> lines)
+    private string ExplainBecause(List<RuleStmt> lines, string prefix)
     {
 
         if (lines.Count > 1)
         {
             var winner = Winner(lines);
             if (winner is not null)
-                return $"{Because(winner)} (rule on {SourceMap.Where(winner.Line)})";
+                return $"{Because(winner, prefix)} (rule on {SourceMap.Where(winner.Line)})";
 
-            var reasons = lines.Select(line => $"{SourceMap.Where(line.Line)}{Because(line, ": ")}");
+            var reasons = lines.Select(line => $"{SourceMap.Where(line.Line)}{Because(line, prefix, ": ")}");
             return $", because none of its {lines.Count} rules held ({string.Join("; ", reasons)})";
         }
 
@@ -429,11 +542,11 @@ public sealed class Interpreter
         Collect(lines[0].Value, deciders);
         return deciders.Count == 0
             ? ""
-            : $", because {string.Join(" and ", deciders.Select(d => $"{d.Name} is {Show(d.Value)}"))}";
+            : $", because {string.Join(" and ", deciders.Select(d => $"{prefix}{d.Name} is {Show(d.Value)}"))}";
     }
 
     /// <summary>The ", because x is 1 and y is 2" part for one rule line (its opening word can be changed).</summary>
-    private string Because(RuleStmt line, string opening = ", because ")
+    private string Because(RuleStmt line, string prefix, string opening = ", because ")
     {
         var deciders = new List<(string Name, object Value)>();
         try
@@ -442,11 +555,11 @@ public sealed class Interpreter
         }
         catch (MissingValueError missing)
         {
-            return $"{opening}{missing.Name} has no value yet";
+            return $"{opening}{prefix}{missing.Name} has no value yet";
         }
         return deciders.Count == 0
             ? ""
-            : opening + string.Join(" and ", deciders.Select(d => $"{d.Name} is {Show(d.Value)}"));
+            : opening + string.Join(" and ", deciders.Select(d => $"{prefix}{d.Name} is {Show(d.Value)}"));
     }
 
     /// <summary>The first line of a same-name rule that isn't false and can be worked out, or null if none.</summary>
@@ -529,6 +642,13 @@ public sealed class Interpreter
 
             case CountExpr count:
                 Collect(count.Source, found);
+                break;
+
+            case ModuleVarExpr member:
+                // A module is one sealed unit from here: its value counts as a decider, named h.total.
+                string shown = $"{member.Module}.{member.Name}";
+                if (!found.Any(f => f.Name == shown))
+                    found.Add((shown, Evaluate(member)));
                 break;
 
             case BuiltinExpr word:
@@ -666,14 +786,18 @@ public sealed class Interpreter
         ItemExpr item => EvaluateItem(item),
         CountExpr count => EvaluateCount(count),
         BuiltinExpr word => EvaluateBuiltin(word),
+        ModuleVarExpr member => ModuleNamed(member.Module, member.Line).ReadMember(member.Name, member.Module, member.Line),
         CallExpr call => Call(call) ?? throw new LucodeError(call.Line,
-            $"'{call.Name}' doesn't give a value, so it can't be used as one."),
+            $"'{(call.Module is null ? call.Name : $"{call.Module}.{call.Name}")}' doesn't give a value, so it can't be used as one."),
         _ => throw new InvalidOperationException($"Unknown expression {expr.GetType().Name}"),
     };
 
     /// <summary>Runs a command with its inputs. Returns what it gave, or null if it gave nothing.</summary>
     private object? Call(CallExpr call)
     {
+        if (call.Module is not null)
+            return CallInModule(call);
+
         if (!_commands.TryGetValue(call.Name, out var command))
             throw new LucodeError(call.Line, $"Unknown command '{call.Name}'.");
         if (_callDepth >= MaxCallDepth)
@@ -681,9 +805,39 @@ public sealed class Interpreter
                 $"'{call.Name}' called itself too deeply ({MaxCallDepth} calls in a row).");
 
         // Inputs are worked out by the caller, before the command's own names exist.
+        var inputs = new object[command.Inputs.Count];
+        for (int i = 0; i < inputs.Length; i++)
+            inputs[i] = Evaluate(call.Args[i]);
+        return RunCommand(command, inputs);
+    }
+
+    /// <summary>h.greet "Sam": the inputs are worked out here, in the caller's world, and handed over as plain values.</summary>
+    private object? CallInModule(CallExpr call)
+    {
+        var module = ModuleNamed(call.Module!, call.Line);
+        var inputs = new object[call.Args.Count];
+        for (int i = 0; i < inputs.Length; i++)
+            inputs[i] = Evaluate(call.Args[i]);
+        return module.Receive(call, inputs);
+    }
+
+    /// <summary>The module's side of a call from outside: finds the command and runs it with the values it was given.</summary>
+    private object? Receive(CallExpr call, object[] inputs)
+    {
+        if (!_commands.TryGetValue(call.Name, out var command) || command.Inputs.Count != inputs.Length)
+            throw new LucodeError(call.Line, $"The module '{call.Module}' has no command '{call.Name}' that takes {inputs.Length} input(s).");
+        if (_callDepth >= MaxCallDepth)
+            throw new LucodeError(call.Line,
+                $"'{call.Module}.{call.Name}' called itself too deeply ({MaxCallDepth} calls in a row).");
+        return RunCommand(command, inputs);
+    }
+
+    /// <summary>Runs a command's body with its inputs already worked out. Returns what it gave, or null.</summary>
+    private object? RunCommand(CommandStmt command, object[] inputs)
+    {
         var locals = new Dictionary<string, object>();
-        for (int i = 0; i < command.Inputs.Count; i++)
-            locals[command.Inputs[i]] = Evaluate(call.Args[i]);
+        for (int i = 0; i < inputs.Length; i++)
+            locals[command.Inputs[i]] = inputs[i];
 
         var saved = _locals;
         _locals = locals;
@@ -770,15 +924,105 @@ public sealed class Interpreter
         }
     }
 
+    /// <summary>
+    /// "person.age": a field of a record. A list or text reads a few names of its own instead
+    /// ("items.count", "name.upper", see Docs.Reads); a record's own field always comes first.
+    /// </summary>
     private object EvaluateField(FieldExpr field)
     {
         var source = Evaluate(field.Source);
-        if (source is not RecordValue record)
-            throw new LucodeError(field.Line,
-                $"Can't read '{field.Name}' of {TypeName(source)} {Describe(source)}: only a record has fields.");
-        return record.TryGet(field.Name, out var value)
-            ? value
-            : throw MissingField((field.Source as VariableExpr)?.Name, field.Name, record, field.Line);
+        switch (source)
+        {
+            case RecordValue record:
+                return record.TryGet(field.Name, out var value)
+                    ? value
+                    : throw MissingField((field.Source as VariableExpr)?.Name, field.Name, record, field.Line);
+            case List<object> list when ReadList(list, field.Name, field.Line) is { } fromList:
+                return fromList;
+            case string text when ReadText(text, field.Name, field.Line) is { } fromText:
+                return fromText;
+            default:
+                throw NotReadable(source, field);
+        }
+    }
+
+    /// <summary>items.count, items.first, items.sorted ...: what a list tells about itself, or null when it has no read by that name. Nothing changes; each read is a new value.</summary>
+    private static object? ReadList(List<object> list, string name, int line)
+    {
+        switch (name)
+        {
+            case "count":
+                return (double)list.Count;
+            case "first":
+                return list.Count > 0 ? list[0] : throw new LucodeError(line, "The list is empty, so it has no first item.");
+            case "last":
+                return list.Count > 0 ? list[^1] : throw new LucodeError(line, "The list is empty, so it has no last item.");
+            case "reversed":
+                var turned = new List<object>(list);
+                turned.Reverse();
+                return turned;
+            case "sorted":
+                return Sorted(list, false, line);
+            default:
+                return null;
+        }
+    }
+
+    /// <summary>name.count, name.first, name.upper ...: what a text tells about itself, or null when it has no read by that name.</summary>
+    private static object? ReadText(string text, string name, int line)
+    {
+        switch (name)
+        {
+            case "count":
+                return (double)text.Length;
+            case "first":
+                return text.Length > 0 ? text[0].ToString() : throw new LucodeError(line, "The text is empty, so it has no first letter.");
+            case "last":
+                return text.Length > 0 ? text[^1].ToString() : throw new LucodeError(line, "The text is empty, so it has no last letter.");
+            case "reversed":
+                var letters = text.ToCharArray();
+                Array.Reverse(letters);
+                return new string(letters);
+            case "upper":
+                return text.ToUpperInvariant();
+            case "lower":
+                return text.ToLowerInvariant();
+            case "trim":
+                return text.Trim();
+            default:
+                return null;
+        }
+    }
+
+    /// <summary>
+    /// Why a name can't be read from this value. Only a record has fields; a list or text reads a few names of its own
+    /// (see Docs.Reads), and a habit from another language (items.len, name.upper()) gets its Lucode way.
+    /// </summary>
+    private static LucodeError NotReadable(object source, FieldExpr field)
+    {
+        string head = $"Can't read '{field.Name}' of {TypeName(source)} {Describe(source)}: ";
+        string? target = (field.Source as VariableExpr)?.Name;
+        bool isList = source is List<object>;
+        if (isList || source is string)
+        {
+            var names = Docs.Reads.Where(read => isList ? read.OfList : read.OfText).Select(read => read.Name).ToList();
+            string extra = Docs.ReadsOf(field.Name) is { } readsOn
+                ? $" '.{field.Name}' works on {readsOn}."
+                : Habits.Method(field.Name, target) is { } habit ? $" Write: {habit}" : Suggest.Hint(field.Name, names);
+            return new LucodeError(field.Line, $"{head}{TypeName(source)} only has {DotNames(names)}.{extra}");
+        }
+
+        string tail = Docs.ReadsOf(field.Name) is { } works
+            ? $" '.{field.Name}' works on {works}."
+            : Habits.Method(field.Name, target) is { } way ? $" Write: {way}" : "";
+        return new LucodeError(field.Line, $"{head}only a record has fields.{tail}");
+    }
+
+    /// <summary>".count, .first and .last": names with their dots, joined the way a sentence does.</summary>
+    private static string DotNames(List<string> names)
+    {
+        var dotted = names.Select(name => "." + name).ToList();
+        return dotted.Count == 1 ? dotted[0] : string.Join(", ", dotted.Take(dotted.Count - 1)) + " and " + dotted[^1];
     }
 
     private object EvaluateItem(ItemExpr item)
