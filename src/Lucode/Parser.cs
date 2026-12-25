@@ -336,7 +336,7 @@ public sealed class Parser
         if (Check(TokenType.Newline))
             throw Error(repeatToken, "'repeat' needs a count, like: repeat 3 times");
 
-        var count = Expression();
+        var count = Before("times", Expression);
         // "times" is only special here, so it stays usable as a variable name elsewhere.
         if (!(Check(TokenType.Identifier) && Peek().Text.Equals("times", StringComparison.OrdinalIgnoreCase)))
             throw Error(Peek(), "Expected 'times' after the repeat count, like: repeat 3 times");
@@ -421,17 +421,7 @@ public sealed class Parser
         {
             if (Check(TokenType.Newline))
                 throw Error(word, "'insert' needs a value, a position and a list, like: insert 5 at 2 in scores");
-            Expr insertValue;
-            if (Check(TokenType.Identifier) && IsWordAt(_pos + 1, "at")
-                && !_commands.ContainsKey(Peek().Text) && !_scope.Aliases.ContainsKey(Peek().Text))
-            {
-                // A plain name right before 'at' is the value itself, even when it is also a word that takes a value
-                // ('item' would look like 'item 2 of xs', 'number' like 'number text').
-                var plain = Advance();
-                insertValue = new VariableExpr(plain.Text, plain.Line);
-            }
-            else
-                insertValue = ValueOrRecord();
+            var insertValue = Before("at", ValueOrRecord);
             if (!IsWord("at"))
                 throw Error(Peek(), "Expected 'at' after the value, like: insert 5 at 2 in scores");
             Advance();
@@ -489,7 +479,7 @@ public sealed class Parser
         if (!IsWord("item"))
             throw Error(Peek(), "'remove' needs an item or a field, like: remove item 2 from scores, remove last from scores or remove field age from person");
         Advance();
-        var position = Sum();
+        var position = Before("from", Sum);
         if (!IsWord("from"))
             throw Error(Peek(), "Expected 'from' after the position, like: remove item 2 from scores");
         Advance();
@@ -553,6 +543,8 @@ public sealed class Parser
     private Stmt RuleStatement()
     {
         var ruleToken = Advance();
+        if (_blockDepth > 0)
+            throw Error(ruleToken, "'rule' must be at the top level of the file, not inside another block.");
 
         if (!Check(TokenType.Identifier))
             throw Error(Peek(), $"'rule' needs a name, like: rule can_enter = has_key and is_owner");
@@ -971,7 +963,37 @@ public sealed class Parser
                     return new CountExpr(Primary(), token.Line);
                 }
                 if (!_commands.ContainsKey(token.Text) && token.Text.Equals("item", StringComparison.OrdinalIgnoreCase)
-                    && CheckAny(TokenType.Number, TokenType.String, TokenType.LeftParen, TokenType.Identifier)
+                    && Check(TokenType.Identifier) && !IsWord("of") && !IsWord("in") && !AtAwaited())
+                {
+                    // 'item n of xs' reads an item, but 'show item n' uses a variable called item: try the first,
+                    // and if no 'of' follows, step back and let 'item' be a name.
+                    int before = _pos;
+                    Expr? tried = null;
+                    try
+                    {
+                        tried = Sum();
+                    }
+                    catch (LucodeError)
+                    {
+                        // not a position after all
+                    }
+                    if (tried is not null && IsWord("of"))
+                    {
+                        Advance();
+                        return new ItemExpr(tried, Primary(), token.Line);
+                    }
+                    _pos = before;
+                    // 'item i of xs': Sum() read 'i of xs' as the field i of xs, so take the name alone as the position.
+                    if (IsWordAt(_pos + 1, "of") && !_commands.ContainsKey(Peek().Text) && !_scope.Aliases.ContainsKey(Peek().Text))
+                    {
+                        var place = Advance();
+                        Advance(); // of
+                        return new ItemExpr(new VariableExpr(place.Text, place.Line), Primary(), token.Line);
+                    }
+                    return new VariableExpr(token.Text, token.Line);
+                }
+                if (!_commands.ContainsKey(token.Text) && token.Text.Equals("item", StringComparison.OrdinalIgnoreCase)
+                    && CheckAny(TokenType.Number, TokenType.String, TokenType.LeftParen)
                     && !IsWord("of") && !IsWord("in"))
                 {
                     var position = Sum();
@@ -983,18 +1005,19 @@ public sealed class Parser
                 if (!_commands.ContainsKey(token.Text) && Builtins.TryGetValue(token.Text, out var builtin)
                     && CheckAny(TokenType.Number, TokenType.String, TokenType.LeftParen, TokenType.List,
                                 TokenType.True, TokenType.False, TokenType.Identifier)
-                    && !IsWord("of") && !IsWord("in"))
+                    && !IsWord("of") && !IsWord("in") && !AtAwaited())
                 {
-                    var wordArgs = new List<Expr> { Unary() };
+                    var wordArgs = new List<Expr>();
                     foreach (var between in builtin.Between)
                     {
+                        wordArgs.Add(Before(between, Unary));
                         if (!IsWord(between))
                             throw Error(Peek(), $"Expected '{between}' after the first value, like: {builtin.Example}");
                         Advance();
                         if (CheckAny(TokenType.Newline, TokenType.RightParen, TokenType.Eof))
                             throw Error(Peek(), $"'{token.Text}' needs a second value after '{between}', like: {builtin.Example}");
-                        wordArgs.Add(Unary());
                     }
+                    wordArgs.Add(Unary());
                     return new BuiltinExpr(token.Text.ToLowerInvariant(), wordArgs, token.Line);
                 }
                 if (!_commands.ContainsKey(token.Text) && IsWord("of")
@@ -1028,7 +1051,12 @@ public sealed class Parser
             case TokenType.LeftParen:
                 int opened = _pos;
                 Advance();
-                var inner = ValueOrRecord();
+                // Nothing outside the brackets is waited for inside them.
+                var outside = _awaited.ToArray();
+                _awaited.Clear();
+                Expr inner;
+                try { inner = ValueOrRecord(); }
+                finally { _awaited.AddRange(outside); }
                 if (!Match(TokenType.RightParen))
                     throw Error(Peek(), Check(TokenType.Comma) ? CommaInBrackets(opened) : "Missing ')' to close the '('.");
                 return inner;
@@ -1094,6 +1122,24 @@ public sealed class Parser
     // ----- Helpers -----
 
     private Token PeekAt(int offset) => _tokens[Math.Min(_pos + offset, _tokens.Count - 1)];
+
+    // The words the line still has to reach: 'with' in 'join x with sep', 'times' in 'repeat x times'.
+    private readonly List<string> _awaited = new();
+
+    /// <summary>Reads a value that <paramref name="word"/> has to follow.</summary>
+    private Expr Before(string word, Func<Expr> read)
+    {
+        _awaited.Add(word);
+        try { return read(); }
+        finally { _awaited.RemoveAt(_awaited.Count - 1); }
+    }
+
+    /// <summary>
+    /// The next word is one the line is waiting for, so the name before it is not applied to it:
+    /// in 'join lines with ", "' the list is the variable 'lines'. Anywhere else 'with', 'from' or 'times' are ordinary names.
+    /// ('times' only ends a line, so 'repeat round times times' rounds the variable 'times'.)
+    /// </summary>
+    private bool AtAwaited() => _awaited.Any(IsWord) && !(IsWord("times") && !EndsLine(_pos + 1));
 
     /// <summary>True when the next token is this plain word (words like 'each' or 'of' are only special in context).</summary>
     private bool IsWord(string word) =>

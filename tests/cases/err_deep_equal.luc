@@ -1,0 +1,6 @@
+x = list
+y = list
+repeat 200000 times
+    x = list x
+    y = list y
+print x = y

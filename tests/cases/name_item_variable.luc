@@ -1,0 +1,12 @@
+xs = list 7, 8, 9
+i = 2
+print item i of xs
+print item i + 1 of xs
+print item (count of xs) of xs
+count = 1
+print item count of xs
+person = name: "Sam"
+key = "name"
+print item key of person
+for each n in list 3
+    print item n of "word"

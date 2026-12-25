@@ -1310,7 +1310,14 @@ public sealed class Interpreter
 
     // ----- Helpers -----
 
-    private static bool AreEqual(object left, object right) => (left, right) switch
+    private static bool AreEqual(object left, object right)
+    {
+        // Lists and records can be nested as deeply as a program likes, so this needs the same probe as Format.
+        System.Runtime.CompilerServices.RuntimeHelpers.EnsureSufficientExecutionStack();
+        return AreEqualValues(left, right);
+    }
+
+    private static bool AreEqualValues(object left, object right) => (left, right) switch
     {
         (double a, double b) => a == b,
         (string a, string b) => a == b,

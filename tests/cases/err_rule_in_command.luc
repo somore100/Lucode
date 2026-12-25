@@ -1,0 +1,3 @@
+to setup n
+    rule double = n * 2
+setup 3

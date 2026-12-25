@@ -1,7 +1,7 @@
 # Lucode — Handoff
 
 Notes for contributors: design decisions and the current state.
-Last updated: 2026-12-14, version 0.25.0 (text words incl. trim/find/replace, `sort` (+ `descending`) and `ask` on top of lists, `why`, loops, commands, REPL, VS Code grammar + icon).
+Last updated: 2026-12-24, version 0.25.1 (text words incl. trim/find/replace, `sort` (+ `descending`) and `ask` on top of lists, `why`, loops, commands, REPL, VS Code grammar + icon).
 
 ## What Lucode is
 
@@ -252,3 +252,11 @@ Errors caused by habits from other languages (mostly Python and JavaScript) name
 - Editor: completion right after a '.' offers only the reads and the file's record fields (`.` is now a trigger character; a decimal point like 3.5 doesn't count). The TextMate grammar colours the reads after a dot and knows `reverse`, `insert`, `at`.
 - Not done on purpose: reads for numbers (`x.round`), `.sum` / `.average` / `.largest` on lists, case-insensitive read names (names are case-sensitive, like record fields), a module's names after `h.` in completion.
 - Tests: `dot_*`, `list_insert`, `list_reverse`, `list_remove_ends`, `list_verbs_command`, `err_dot_*`, `err_insert_*`, `err_remove_*`, `err_reverse_not_list`, `err_habit_{dot_brackets,reverse,insert,sorted}`, an LSP check; `err_habit_pop`, `err_habit_method_upper` and `err_habit_runtime_len` changed wording on purpose. Written without a .NET SDK to hand: run the four scripts first.
+
+## 0.25.1: fixes from the 0.24 audit (`docs/audit-0.24.md`, findings 1, 2 and 4)
+- `AreEqual` has a stack probe (it is now a wrapper around `AreEqualValues`), so comparing two very deeply nested lists or records ends with "nested or chained too deeply" instead of a crash.
+- Names that look like built-in words: a word the line is waiting for (`with` after `join`, `by` after `split`, `times` after `repeat`, `from` / `at` in `remove item` / `insert`; see `Before` and `AtAwaited`) is not applied to, so `join lines with ", "` and `repeat number times` work when `lines` / `number` are variables. Anywhere else these are ordinary names (`print upper from`). `item` followed by a name is tried as `item n of xs` first and, when no `of` follows, becomes a plain variable (`show item n`). Still open: a built-in word as a variable passed to a command ahead of another value (`show lines x`, `show upper 2`).
+- `item i of xs` (a variable as the position) now works; before, `i of xs` was read as the field `i` of `xs`, so only `item (i) of xs` did.
+- `rule` inside a command, loop, `if` or `when` is a parse error (it used to define a global rule).
+- Tests: `err_deep_equal`, `name_item_in_call`, `name_item_variable`, `name_connector_variable`, `name_lines_join`, `err_rule_in_command`, `err_rule_in_if`.
+- Not yet fixed from the audit: 3 (`write` permissions and symlinks), 5 (module with a BOM), 6 and the rest.

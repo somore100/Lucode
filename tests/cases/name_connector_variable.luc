@@ -1,0 +1,30 @@
+# 'from', 'at', 'by', 'with', 'times' are ordinary names unless the line is waiting for them
+from = "ab"
+print upper from
+times = 16
+print sqrt times
+at = 2.5
+print round at
+by = ","
+print split "a,b" by by
+
+# ...and a word that takes a value is an ordinary name when the line is waiting for the next one
+upper = list "x", "y"
+print join upper with by
+lines = 2
+repeat lines times
+    print "again"
+repeat round times times
+    lines = lines + 1
+print lines
+
+# a position with one of these names
+xs = list 7, 8, 9
+print item at - 0.5 of xs
+at = 1
+print item at of xs
+number = 2
+insert number at at in xs
+print xs
+remove item number from xs
+print xs

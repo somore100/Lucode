@@ -1,0 +1,10 @@
+lines = list "a", "b"
+print join lines with ", "
+number = 2
+repeat number times
+    print "x"
+item = 5
+print item + 1
+rows = list 7, 8, 9
+for each item in rows
+    print item 2 of rows

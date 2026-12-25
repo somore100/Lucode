@@ -1,0 +1,5 @@
+to show a b
+    print a + b
+n = 10
+for each item in list 1, 2
+    show item n
