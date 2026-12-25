@@ -1,0 +1,7 @@
+xs = list
+repeat number ask "" times
+    add number ask "" to xs
+out = list
+for each x in xs
+    add x ^ 2 to out
+print out

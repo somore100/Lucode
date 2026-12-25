@@ -1,0 +1,6 @@
+repeat 3 times
+    append ask "" to "log.txt"
+i = 1
+for each row in lines read "log.txt"
+    print i + ". " + row
+    i = i + 1

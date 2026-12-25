@@ -1,0 +1,15 @@
+to prime k
+    d = 2
+    while d * d <= k
+        if k % d = 0
+            give false
+        d = d + 1
+    give true
+n = number ask ""
+found = list
+i = 2
+while i < n
+    if prime i
+        add i to found
+    i = i + 1
+print found

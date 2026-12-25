@@ -1,0 +1,2 @@
+n = number ask ""
+print round (pi * n ^ 2)

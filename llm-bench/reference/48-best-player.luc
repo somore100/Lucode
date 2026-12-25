@@ -1,0 +1,10 @@
+players = list
+repeat number ask "" times
+    who = ask ""
+    pts = number ask ""
+    add (name: who, score: pts) to players
+best = players.first
+for each p in players
+    if p.score > best.score
+        best = p
+print best.name

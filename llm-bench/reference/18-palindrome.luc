@@ -1,0 +1,5 @@
+w = lower ask ""
+if w = w.reversed
+    print "yes"
+else
+    print "no"

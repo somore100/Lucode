@@ -1,0 +1,11 @@
+n = number ask ""
+prime = true
+d = 2
+while d * d <= n and prime
+    if n % d = 0
+        prime = false
+    d = d + 1
+if prime
+    print "prime"
+else
+    print "not prime"

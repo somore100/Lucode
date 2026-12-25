@@ -1,0 +1,3 @@
+person = name: (ask ""), age: (number ask "")
+person.age = person.age + 1
+print person

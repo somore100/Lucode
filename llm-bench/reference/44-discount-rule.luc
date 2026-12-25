@@ -1,0 +1,7 @@
+price = number ask ""
+discount = 0
+rule total = price - discount
+discount = number ask ""
+print total
+discount = number ask ""
+print total

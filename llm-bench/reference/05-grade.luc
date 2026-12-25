@@ -1,0 +1,9 @@
+n = number ask ""
+if n >= 90
+    print "A"
+else if n >= 75
+    print "B"
+else if n >= 60
+    print "C"
+else
+    print "F"

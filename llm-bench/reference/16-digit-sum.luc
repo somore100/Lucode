@@ -1,0 +1,4 @@
+total = 0
+for each d in ask ""
+    total = total + number d
+print total

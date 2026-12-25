@@ -1,0 +1,12 @@
+xs = list
+repeat number ask "" times
+    add ask "" to xs
+seen = list
+for each w in xs
+    if not (w in seen)
+        add w to seen
+        c = 0
+        for each v in xs
+            if v = w
+                c = c + 1
+        print w + ": " + c

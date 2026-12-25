@@ -1,0 +1,4 @@
+w = number ask ""
+h = number ask ""
+print w * h
+print 2 * (w + h)

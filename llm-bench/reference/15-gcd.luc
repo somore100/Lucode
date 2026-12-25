@@ -1,0 +1,7 @@
+to gcd a b
+    if b = 0
+        give a
+    give gcd b (a % b)
+x = number ask ""
+y = number ask ""
+print gcd x y

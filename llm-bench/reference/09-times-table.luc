@@ -1,0 +1,5 @@
+n = number ask ""
+i = 1
+repeat 5 times
+    print n * i
+    i = i + 1

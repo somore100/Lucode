@@ -1,0 +1,302 @@
+[
+ {
+  "name": "01-hello-name",
+  "prompt": "Read a name. Print Hello, NAME!",
+  "input": "Mira",
+  "expected": "Hello, Mira!"
+ },
+ {
+  "name": "02-add-two",
+  "prompt": "Read two numbers. Print their sum.",
+  "input": "17\n25",
+  "expected": "42"
+ },
+ {
+  "name": "03-rectangle",
+  "prompt": "Read width and height. Print the area, then the perimeter.",
+  "input": "6\n9",
+  "expected": "54\n30"
+ },
+ {
+  "name": "04-even-odd",
+  "prompt": "Read a whole number. Print even or odd.",
+  "input": "41",
+  "expected": "odd"
+ },
+ {
+  "name": "05-grade",
+  "prompt": "Read a score. Print A for 90 or more, B for 75 or more, C for 60 or more, else F.",
+  "input": "77",
+  "expected": "B"
+ },
+ {
+  "name": "06-largest-of-three",
+  "prompt": "Read three numbers. Print the largest.",
+  "input": "8\n31\n12",
+  "expected": "31"
+ },
+ {
+  "name": "07-leap-year",
+  "prompt": "Read a year. Print leap or common (Gregorian rules).",
+  "input": "1900",
+  "expected": "common"
+ },
+ {
+  "name": "08-sum-to-n",
+  "prompt": "Read n. Print 1 + 2 + ... + n.",
+  "input": "100",
+  "expected": "5050"
+ },
+ {
+  "name": "09-times-table",
+  "prompt": "Read n. Print n x 1 to n x 5, one product per line.",
+  "input": "7",
+  "expected": "7\n14\n21\n28\n35"
+ },
+ {
+  "name": "10-factorial",
+  "prompt": "Read n. Print n factorial.",
+  "input": "8",
+  "expected": "40320"
+ },
+ {
+  "name": "11-fibonacci",
+  "prompt": "Read n. Print the first n Fibonacci numbers (starting 1, 1), one per line.",
+  "input": "10",
+  "expected": "1\n1\n2\n3\n5\n8\n13\n21\n34\n55"
+ },
+ {
+  "name": "12-fizzbuzz",
+  "prompt": "Read n. For 1 to n print Fizz for multiples of 3, Buzz for 5, FizzBuzz for both, else the number.",
+  "input": "15",
+  "expected": "1\n2\nFizz\n4\nBuzz\nFizz\n7\n8\nFizz\nBuzz\n11\nFizz\n13\n14\nFizzBuzz"
+ },
+ {
+  "name": "13-is-prime",
+  "prompt": "Read a whole number above 1. Print prime or not prime.",
+  "input": "97",
+  "expected": "prime"
+ },
+ {
+  "name": "14-primes-below",
+  "prompt": "Read n. Print all primes below n as one list.",
+  "input": "40",
+  "expected": "list 2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37"
+ },
+ {
+  "name": "15-gcd",
+  "prompt": "Read two positive whole numbers. Print their greatest common divisor.",
+  "input": "84\n126",
+  "expected": "42"
+ },
+ {
+  "name": "16-digit-sum",
+  "prompt": "Read a whole number. Print the sum of its digits.",
+  "input": "90817",
+  "expected": "25"
+ },
+ {
+  "name": "17-reverse-word",
+  "prompt": "Read a word. Print it backwards.",
+  "input": "lantern",
+  "expected": "nretnal"
+ },
+ {
+  "name": "18-palindrome",
+  "prompt": "Read a word. Print yes if it reads the same both ways ignoring capitals, else no.",
+  "input": "Racecar",
+  "expected": "yes"
+ },
+ {
+  "name": "19-count-vowels",
+  "prompt": "Read a sentence. Print how many vowels (a e i o u, any capital) it has.",
+  "input": "An Open Umbrella",
+  "expected": "6"
+ },
+ {
+  "name": "20-word-count",
+  "prompt": "Read a sentence with single spaces. Print the number of words.",
+  "input": "the quick brown fox jumps",
+  "expected": "5"
+ },
+ {
+  "name": "21-shout",
+  "prompt": "Read a line with spaces at the ends. Print it trimmed, in capitals, with ! added.",
+  "input": "   watch out   ",
+  "expected": "WATCH OUT!"
+ },
+ {
+  "name": "22-initials",
+  "prompt": "Read a full name. Print the first letter of each word, joined with no separator, in capitals.",
+  "input": "ada byron king",
+  "expected": "ABK"
+ },
+ {
+  "name": "23-replace-word",
+  "prompt": "Read a sentence. Print it with every cat changed to dog.",
+  "input": "cat sees cat and bobcat",
+  "expected": "dog sees dog and bobdog"
+ },
+ {
+  "name": "24-list-total",
+  "prompt": "The first input line is a count, then that many numbers, one per line. Print their total.",
+  "input": "4\n5\n10\n20\n7",
+  "expected": "42"
+ },
+ {
+  "name": "25-list-average",
+  "prompt": "The first input line is a count, then that many numbers, one per line. Print the average.",
+  "input": "4\n2\n4\n6\n9",
+  "expected": "5.25"
+ },
+ {
+  "name": "26-list-min-max",
+  "prompt": "The first input line is a count, then that many numbers, one per line. Print the smallest, then the largest.",
+  "input": "5\n9\n-3\n14\n0\n7",
+  "expected": "-3\n14"
+ },
+ {
+  "name": "27-list-sorted",
+  "prompt": "The first input line is a count, then that many numbers, one per line. Print the list in ascending order.",
+  "input": "5\n9\n-3\n14\n0\n7",
+  "expected": "list -3, 0, 7, 9, 14"
+ },
+ {
+  "name": "28-list-descending",
+  "prompt": "The first input line is a count, then that many numbers, one per line. Print the list in descending order.",
+  "input": "4\n2\n11\n5\n8",
+  "expected": "list 11, 8, 5, 2"
+ },
+ {
+  "name": "29-list-reverse",
+  "prompt": "The first input line is a count, then that many words, one per line. Print the list in reverse order.",
+  "input": "3\nred\ngreen\nblue",
+  "expected": "list \"blue\", \"green\", \"red\""
+ },
+ {
+  "name": "30-second-largest",
+  "prompt": "The first input line is a count, then that many numbers, one per line. All are different. Print the second largest.",
+  "input": "5\n12\n44\n7\n39\n3",
+  "expected": "39"
+ },
+ {
+  "name": "31-median",
+  "prompt": "The first input line is a count, then that many numbers, one per line. Print the median (the average of the two middle values if the count is even).",
+  "input": "6\n9\n1\n8\n2\n7\n4",
+  "expected": "5.5"
+ },
+ {
+  "name": "32-evens-only",
+  "prompt": "The first input line is a count, then that many numbers, one per line. Print a list of only the even ones, in the same order.",
+  "input": "6\n3\n8\n10\n5\n2\n7",
+  "expected": "list 8, 10, 2"
+ },
+ {
+  "name": "33-squares",
+  "prompt": "The first input line is a count, then that many numbers, one per line. Print a list of their squares.",
+  "input": "3\n4\n5\n12",
+  "expected": "list 16, 25, 144"
+ },
+ {
+  "name": "34-unique",
+  "prompt": "The first input line is a count, then that many words, one per line. Print a list without repeats, keeping first appearances in order.",
+  "input": "6\nb\na\nb\nc\na\nd",
+  "expected": "list \"b\", \"a\", \"c\", \"d\""
+ },
+ {
+  "name": "35-frequency",
+  "prompt": "The first input line is a count, then that many words, one per line. For each different word, in order of first appearance, print WORD: TIMES.",
+  "input": "5\nox\ncat\nox\nox\ncat",
+  "expected": "ox: 3\ncat: 2"
+ },
+ {
+  "name": "36-longest-word",
+  "prompt": "The first input line is a count, then that many words, one per line. Print the longest word (the first one if several are equally long).",
+  "input": "4\npear\nbanana\nfig\ncherry",
+  "expected": "banana"
+ },
+ {
+  "name": "37-running-total",
+  "prompt": "The first input line is a count, then that many numbers, one per line. After each number print the total so far.",
+  "input": "4\n5\n-2\n10\n1",
+  "expected": "5\n3\n13\n14"
+ },
+ {
+  "name": "38-ends-swap",
+  "prompt": "The first input line is a count, then that many words, one per line. Move the first word to the end and print the list.",
+  "input": "4\none\ntwo\nthree\nfour",
+  "expected": "list \"two\", \"three\", \"four\", \"one\""
+ },
+ {
+  "name": "39-insert-middle",
+  "prompt": "The first input line is a count, then that many words, one per line. Then one more word follows. Insert it after the first half (count divided by 2, rounded down) and print the list.",
+  "input": "5\na\nb\nc\nd\ne\nNEW",
+  "expected": "list \"a\", \"b\", \"NEW\", \"c\", \"d\", \"e\""
+ },
+ {
+  "name": "40-caesar",
+  "prompt": "Read a lowercase word of letters. Print it with each letter shifted forward by 3, wrapping z to c.",
+  "input": "zebra",
+  "expected": "cheud"
+ },
+ {
+  "name": "41-binary",
+  "prompt": "Read a whole number above 0. Print it in binary.",
+  "input": "42",
+  "expected": "101010"
+ },
+ {
+  "name": "42-temperature",
+  "prompt": "Read degrees Celsius. Print Fahrenheit rounded to a whole number.",
+  "input": "37",
+  "expected": "99"
+ },
+ {
+  "name": "43-circle",
+  "prompt": "Read a radius. Print the area rounded to a whole number.",
+  "input": "10",
+  "expected": "314"
+ },
+ {
+  "name": "44-discount-rule",
+  "prompt": "Read a price and then two discounts. Define the total with a rule. Print the total after setting the first discount, then after the second.",
+  "input": "200\n30\n75",
+  "expected": "170\n125"
+ },
+ {
+  "name": "45-alarm-when",
+  "prompt": "Read a count, then that many temperatures. Each time the temperature rises above 30 from 30 or below, print ALARM once (use when).",
+  "input": "6\n25\n31\n35\n28\n33\n20",
+  "expected": "ALARM\nALARM"
+ },
+ {
+  "name": "46-why-rule",
+  "prompt": "Read two words, yes or no: has a key, is the owner. Make a rule can_enter needing both, and explain it with why.",
+  "input": "yes\nno",
+  "expected": "can_enter is false, because is_owner is false"
+ },
+ {
+  "name": "47-record-person",
+  "prompt": "Read a name and an age. Store them in a record called person with fields name and age, add 1 to the age, print the record.",
+  "input": "Ivo\n29",
+  "expected": "name: \"Ivo\", age: 30"
+ },
+ {
+  "name": "48-best-player",
+  "prompt": "Read a count, then for each player a name and a score. Store records in a list. Print the name of the highest scorer.",
+  "input": "3\nAna\n40\nBo\n95\nCy\n60",
+  "expected": "Bo"
+ },
+ {
+  "name": "49-bank",
+  "prompt": "Read a count, then commands: either 'in N' or 'out N'. Start at 0. Refuse an 'out' larger than the balance by printing refused. Print the final balance.",
+  "input": "4\nin 50\nout 80\nin 20\nout 30",
+  "expected": "refused\n40"
+ },
+ {
+  "name": "50-file-log",
+  "prompt": "Read three words. Append each to a file log.txt, then read the file back and print its lines numbered like 1. word",
+  "input": "sun\nmoon\nstar",
+  "expected": "1. sun\n2. moon\n3. star"
+ }
+]

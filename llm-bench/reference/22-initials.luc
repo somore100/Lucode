@@ -1,0 +1,4 @@
+s = ""
+for each w in split (ask "") by " "
+    s = s + w.first
+print s.upper

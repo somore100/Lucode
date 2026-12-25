@@ -1,0 +1,5 @@
+t = 0
+when t > 30
+    print "ALARM"
+repeat number ask "" times
+    t = number ask ""

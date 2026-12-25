@@ -1,0 +1,9 @@
+xs = list
+repeat number ask "" times
+    add number ask "" to xs
+sort xs
+n = xs.count
+if n % 2 = 1
+    print item ((n + 1) / 2) of xs
+else
+    print (item (n / 2) of xs + item (n / 2 + 1) of xs) / 2

@@ -1,0 +1,7 @@
+xs = list
+repeat number ask "" times
+    add ask "" to xs
+extra = ask ""
+place = floor (xs.count / 2) + 1
+insert extra at place in xs
+print xs

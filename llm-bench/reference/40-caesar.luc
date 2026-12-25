@@ -1,0 +1,6 @@
+abc = "abcdefghijklmnopqrstuvwxyz"
+out = ""
+for each ch in ask ""
+    k = find ch in abc
+    out = out + item ((k + 2) % 26 + 1) of abc
+print out

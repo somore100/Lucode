@@ -1,0 +1,3 @@
+a = number ask ""
+b = number ask ""
+print a + b

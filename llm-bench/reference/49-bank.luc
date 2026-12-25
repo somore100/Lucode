@@ -1,0 +1,11 @@
+balance = 0
+repeat number ask "" times
+    parts = split (ask "") by " "
+    amount = number parts.last
+    if parts.first = "in"
+        balance = balance + amount
+    else if amount <= balance
+        balance = balance - amount
+    else
+        print "refused"
+print balance

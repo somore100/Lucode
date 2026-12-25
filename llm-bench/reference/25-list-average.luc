@@ -1,0 +1,4 @@
+xs = list
+repeat number ask "" times
+    add number ask "" to xs
+print average of xs

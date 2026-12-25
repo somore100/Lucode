@@ -1,0 +1,7 @@
+xs = list
+repeat number ask "" times
+    add ask "" to xs
+head = xs.first
+remove first from xs
+add head to xs
+print xs

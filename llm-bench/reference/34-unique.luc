@@ -1,0 +1,8 @@
+xs = list
+repeat number ask "" times
+    add ask "" to xs
+out = list
+for each w in xs
+    if not (w in out)
+        add w to out
+print out

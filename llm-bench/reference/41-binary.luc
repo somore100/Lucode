@@ -1,0 +1,6 @@
+n = number ask ""
+out = ""
+while n > 0
+    out = (n % 2) + out
+    n = floor (n / 2)
+print out

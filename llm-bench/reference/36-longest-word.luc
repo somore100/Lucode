@@ -1,0 +1,8 @@
+xs = list
+repeat number ask "" times
+    add ask "" to xs
+best = ""
+for each w in xs
+    if w.count > best.count
+        best = w
+print best

@@ -1,0 +1,4 @@
+has_key = ask "" = "yes"
+is_owner = ask "" = "yes"
+rule can_enter = has_key and is_owner
+why can_enter

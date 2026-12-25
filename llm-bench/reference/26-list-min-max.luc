@@ -1,0 +1,5 @@
+xs = list
+repeat number ask "" times
+    add number ask "" to xs
+print smallest of xs
+print largest of xs

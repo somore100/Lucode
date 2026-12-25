@@ -1,0 +1,8 @@
+n = number ask ""
+a = 1
+b = 1
+repeat n times
+    print a
+    c = a + b
+    a = b
+    b = c
